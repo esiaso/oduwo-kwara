@@ -31,7 +31,9 @@ async function emptyDatabase() {
       person_skills, review_flags, import_batches, import_rows, users, user_roles, sessions, policy_settings,
       files, audit_log, contribution_rules, charges, exemptions, payments, payment_allocations, other_income,
       appeals, budget_lines, expenses, fund_transfers, reversals, approvals, ledger_entries, schools, school_records,
-      bursary_applications, bursary_scores, bursary_disbursements, notices;
+      bursary_applications, bursary_scores, bursary_disbursements, notices, welfare_needs, welfare_cases, case_support,
+      check_in_plans, check_ins, directory_entries, events, event_attendance, announcements, notifications,
+      notification_preferences;
     DELETE FROM funds WHERE kind = 'APPEAL';
     UPDATE counters SET value = 0;
     ALTER TABLE audit_log ENABLE TRIGGER USER;

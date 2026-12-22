@@ -13,6 +13,7 @@ import { FilesService } from '../files/files.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ChargesService } from '../money/charges.service.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
+import { saveSkills } from './skills.js';
 import type {
   ConsentDto,
   DeathDto,
@@ -243,7 +244,6 @@ export class PeopleService {
         data: { ...columns, isFounder: dto.isFounder, parentUnknownNote: dto.parentUnknownNote ?? null },
       });
       await tx.nextOfKin.deleteMany({ where: { personId: id } });
-      await tx.personSkill.deleteMany({ where: { personId: id } });
       await this.saveLists(tx, id, dto);
 
       const datesChanged =
@@ -594,13 +594,7 @@ export class PeopleService {
         data: dto.nextOfKin.map(({ name, relation, phone }) => ({ personId, name, relation, phone })),
       });
     }
-    const names = new Map((dto.skills ?? []).map((name) => [name.trim().toLowerCase(), name.trim()]));
-    names.delete('');
-    for (const name of names.values()) {
-      const existing = await tx.skill.findFirst({ where: { name: { equals: name, mode: Prisma.QueryMode.insensitive } } });
-      const skill = existing ?? (await tx.skill.create({ data: { name } }));
-      await tx.personSkill.create({ data: { personId, skillId: skill.id } });
-    }
+    await saveSkills(tx, personId, dto.skills ?? []);
   }
 }
 

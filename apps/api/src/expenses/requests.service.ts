@@ -12,14 +12,15 @@ import type { DecisionDto, ReversalDto, TransferDto } from './expenses.dto.js';
 
 const approvals = { include: { user: true }, orderBy: { createdAt: 'asc' } } satisfies Prisma.ExpenseInclude['approvals'];
 const fund = { include: { appeal: { include: { beneficiary: { include: { person: true } } } } } } as const;
-const expenseInclude = { fund, requestedBy: true, category: true, approvals } satisfies Prisma.ExpenseInclude;
+const beneficiary = { include: { person: true } } as const;
+const expenseInclude = { fund, beneficiary, requestedBy: true, category: true, approvals } satisfies Prisma.ExpenseInclude;
 const transferInclude = { fromFund: fund, toFund: fund, requestedBy: true, approvals } satisfies Prisma.FundTransferInclude;
 const reversalInclude = {
   requestedBy: true,
   approvals,
   payment: { include: { allocations: { include: { fund: true, membership: true } } } },
   income: { include: { fund: true } },
-  expense: { include: { fund: true } },
+  expense: { include: { fund: true, beneficiary: true } },
   disbursement: { include: { application: { include: { membership: { include: { person: true } } } } } },
 } satisfies Prisma.ReversalInclude;
 
@@ -52,8 +53,12 @@ interface MoneyRequest {
   people: string[];
   /** The fund that must be able to pay */
   paysFrom: FundWithAppeal | null;
+  /** The member whose welfare it is for */
+  beneficiary: Beneficiary | null;
   href: string | null;
 }
+
+type Beneficiary = Prisma.MembershipGetPayload<typeof beneficiary>;
 
 interface Approver {
   userId: string;
@@ -326,12 +331,15 @@ export function conflictReason(
     : null;
 }
 
-/** Appeal money may only be spent while the person it is for is an active member. */
-export function lapsedMembership(request: { kind: RequestKind; paysFrom: FundWithAppeal | null }): string | null {
-  const beneficiary = request.kind === 'expense' ? request.paysFrom?.appeal?.beneficiary : null;
-  if (!beneficiary || beneficiary.status === 'ACTIVE') return null;
-  const state = beneficiary.person.isDeceased ? 'has died' : `has a membership that is ${beneficiary.status.toLowerCase()}`;
-  return `This appeal is for ${beneficiary.person.fullName}, who ${state}. Only active members can receive support`;
+/** Appeal money and welfare support may only be spent while the person it is for is an active member. */
+export function lapsedMembership(request: Pick<MoneyRequest, 'kind' | 'paysFrom' | 'beneficiary'>): string | null {
+  if (request.kind !== 'expense') return null;
+  const lapsed = (member: Beneficiary | null | undefined, what: string) => {
+    if (!member || member.status === 'ACTIVE') return null;
+    const state = member.person.isDeceased ? 'has died' : `has a membership that is ${member.status.toLowerCase()}`;
+    return `This ${what} is for ${member.person.fullName}, who ${state}. Only active members can receive support`;
+  };
+  return lapsed(request.beneficiary, 'support') ?? lapsed(request.paysFrom?.appeal?.beneficiary, 'appeal');
 }
 
 export function approvalView(approval: ApprovalRow): ApprovalView {
@@ -362,8 +370,13 @@ function fromExpense(row: ExpenseRow): MoneyRequest {
     approvalsNeeded: row.approvalsNeeded,
     approvals: row.approvals.filter((approval) => approval.round === row.round),
     recorders: [],
-    people: [...(row.payeePersonId ? [row.payeePersonId] : []), ...beneficiaries([row.fund])],
+    people: [
+      ...(row.payeePersonId ? [row.payeePersonId] : []),
+      ...(row.beneficiary ? [row.beneficiary.personId] : []),
+      ...beneficiaries([row.fund]),
+    ],
     paysFrom: row.fund,
+    beneficiary: row.beneficiary,
     href: `/money/expenses/${row.id}`,
   };
 }
@@ -387,6 +400,7 @@ function fromTransfer(row: TransferRow): MoneyRequest {
     recorders: [],
     people: beneficiaries([row.fromFund, row.toFund]),
     paysFrom: row.fromFund,
+    beneficiary: null,
     href: null,
   };
 }
@@ -407,6 +421,7 @@ function fromReversal(row: ReversalRow, educationFund: Fund): MoneyRequest {
     approvalsNeeded: 1,
     approvals: row.approvals,
     paysFrom: null,
+    beneficiary: null,
   };
   if (payment) {
     const funds = new Map(payment.allocations.map((line) => [line.fundId, fundView(line.fund)]));
@@ -449,7 +464,7 @@ function fromReversal(row: ReversalRow, educationFund: Fund): MoneyRequest {
     amountCents: cents(expense!.amountCents),
     funds: [fundView(expense!.fund)],
     recorders: expense!.paidById ? [expense!.paidById] : [],
-    people: expense!.payeePersonId ? [expense!.payeePersonId] : [],
+    people: [expense!.payeePersonId, expense!.beneficiary?.personId].filter((id) => typeof id === 'string'),
     href: `/money/expenses/${expense!.id}`,
   };
 }

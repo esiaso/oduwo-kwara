@@ -37,6 +37,12 @@ services:
       STORAGE_DIR: /data/files
       # "production" hides the API documentation and refuses sample data.
       NODE_ENV: ${NODE_ENV:-development}
+      # Left empty, reminders are written to the outbox and not sent.
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SMS_USERNAME: ${SMS_USERNAME:-}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_SENDER_ID: ${SMS_SENDER_ID:-}
     volumes:
       - files:/data/files
     depends_on:

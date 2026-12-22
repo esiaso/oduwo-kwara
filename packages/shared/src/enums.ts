@@ -117,3 +117,47 @@ export type ScoringMeasure = (typeof SCORING_MEASURES)[number];
 
 export const PAYEE_KINDS = ['SCHOOL', 'FAMILY'] as const;
 export type PayeeKind = (typeof PAYEE_KINDS)[number];
+
+export const WELFARE_KINDS = ['ILLNESS', 'DISABILITY', 'BEREAVEMENT', 'UNEMPLOYMENT', 'ELDERLY_CARE', 'ORPHANED', 'OTHER'] as const;
+export type WelfareKind = (typeof WELFARE_KINDS)[number];
+
+export const CASE_STATUSES = ['OPEN', 'CLOSED'] as const;
+export type CaseStatus = (typeof CASE_STATUSES)[number];
+
+export const CHECK_IN_REASONS = ['ELDERLY', 'WIDOWED', 'ORPHANED', 'UNWELL'] as const;
+export type CheckInReason = (typeof CHECK_IN_REASONS)[number];
+
+export const CHECK_IN_RESULTS = ['WELL', 'NEEDS_HELP', 'NOT_REACHED'] as const;
+export type CheckInResult = (typeof CHECK_IN_RESULTS)[number];
+
+export const HELP_KINDS = ['MENTORSHIP', 'JOBS', 'SCHOOL_GUIDANCE'] as const;
+export type HelpKind = (typeof HELP_KINDS)[number];
+
+export const EVENT_KINDS = ['MEETING', 'CELEBRATION', 'FUNERAL', 'OTHER'] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+export const ATTENDANCE_STATUSES = ['PRESENT', 'APOLOGY'] as const;
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+
+export const MESSAGE_KINDS = ['BIRTHDAY', 'CONTRIBUTION', 'SCHOOL_UPDATE', 'MEETING'] as const;
+export type MessageKind = (typeof MESSAGE_KINDS)[number];
+
+export const MESSAGE_CHANNELS = ['SMS', 'EMAIL'] as const;
+export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
+
+export const MESSAGE_STATUSES = ['QUEUED', 'SENDING', 'SENT', 'FAILED', 'TEST'] as const;
+export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
+
+export const REPORT_KINDS = ['MEMBERS', 'NON_MEMBERS', 'CONTRIBUTIONS', 'FUNDS', 'BURSARIES', 'STUDENTS', 'ANNUAL'] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
+
+/** Who may open each report. The server checks this, and the screens use it to show only what will open. */
+export const REPORT_ROLES: Record<ReportKind, readonly Role[]> = {
+  MEMBERS: ['ADMIN', 'CLERK'],
+  NON_MEMBERS: ['ADMIN', 'CLERK'],
+  CONTRIBUTIONS: ['ADMIN', 'TREASURER', 'COMMITTEE', 'AUDITOR'],
+  FUNDS: ['ADMIN', 'TREASURER', 'COMMITTEE', 'AUDITOR'],
+  BURSARIES: ['ADMIN', 'TREASURER', 'COMMITTEE', 'AUDITOR'],
+  STUDENTS: ['ADMIN', 'CLERK'],
+  ANNUAL: ['ADMIN'],
+};

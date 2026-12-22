@@ -3,7 +3,7 @@ export type SettingType = 'text' | 'integer' | 'money' | 'date-in-year' | 'choic
 
 export interface SettingDefinition {
   key: string;
-  group: 'Family' | 'Membership' | 'Contributions' | 'Education' | 'Approvals' | 'Record checks';
+  group: 'Family' | 'Membership' | 'Contributions' | 'Education' | 'Approvals' | 'Well-being' | 'Messages' | 'Record checks';
   label: string;
   help?: string;
   type: SettingType;
@@ -12,6 +12,11 @@ export interface SettingDefinition {
   max?: number;
   choices?: { value: string; label: string }[];
 }
+
+const ON_OFF = [
+  { value: 'ON', label: 'Send them' },
+  { value: 'OFF', label: 'Do not send them' },
+];
 
 /** Money settings are whole cents. Dates in the year are written MM-DD. */
 export const SETTING_DEFINITIONS = [
@@ -120,6 +125,68 @@ export const SETTING_DEFINITIONS = [
     default: 2,
     min: 1,
     max: 10,
+  },
+  {
+    key: 'welfare.elderlyAge',
+    group: 'Well-being',
+    label: 'Suggest check-ins for members from age',
+    type: 'integer',
+    default: 70,
+    min: 50,
+    max: 120,
+  },
+  {
+    key: 'welfare.checkInDays',
+    group: 'Well-being',
+    label: 'Usual number of days between check-ins',
+    type: 'integer',
+    default: 30,
+    min: 1,
+    max: 366,
+  },
+  {
+    key: 'messages.channel',
+    group: 'Messages',
+    label: 'Send reminders by',
+    help: 'An SMS usually costs money and an email does not.',
+    type: 'choice',
+    default: 'SMS_FIRST',
+    choices: [
+      { value: 'SMS_FIRST', label: 'SMS, or email when there is no phone number' },
+      { value: 'EMAIL_FIRST', label: 'Email, or SMS when there is no email address' },
+      { value: 'BOTH', label: 'Both SMS and email' },
+    ],
+  },
+  { key: 'messages.birthday', group: 'Messages', label: 'Birthday wishes', type: 'choice', default: 'ON', choices: ON_OFF },
+  { key: 'messages.contribution', group: 'Messages', label: 'Contribution reminders', type: 'choice', default: 'ON', choices: ON_OFF },
+  {
+    key: 'messages.contributionDays',
+    group: 'Messages',
+    label: 'Days before a contribution is due to send a reminder',
+    help: 'Someone who is late is reminded once a month.',
+    type: 'integer',
+    default: 7,
+    min: 0,
+    max: 60,
+  },
+  {
+    key: 'messages.schoolUpdate',
+    group: 'Messages',
+    label: 'School update reminders',
+    help: 'Sent once a month, up to three times a year, until the school record is updated.',
+    type: 'choice',
+    default: 'ON',
+    choices: ON_OFF,
+  },
+  { key: 'messages.meeting', group: 'Messages', label: 'Meeting and event reminders', type: 'choice', default: 'ON', choices: ON_OFF },
+  {
+    key: 'messages.meetingDays',
+    group: 'Messages',
+    label: 'Days before a meeting or event to send a reminder',
+    type: 'integer',
+    default: 2,
+    min: 0,
+    max: 30,
   },
   {
     key: 'checks.minimumParentAge',

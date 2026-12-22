@@ -1,5 +1,16 @@
 import type {
   AppealKind,
+  AttendanceStatus,
+  CaseStatus,
+  CheckInReason,
+  CheckInResult,
+  EventKind,
+  HelpKind,
+  MessageChannel,
+  MessageKind,
+  MessageStatus,
+  ReportKind,
+  WelfareKind,
   ConsentCapacity,
   ConsentMethod,
   ContributionFrequency,
@@ -254,6 +265,9 @@ export interface HomeSummary {
   living: number;
   members: number;
   tasks: { label: string; count: number; href: string }[];
+  announcements: AnnouncementView[];
+  /** The next few that are not cancelled */
+  events: EventBrief[];
 }
 
 // Money: every amount is whole cents.
@@ -483,6 +497,8 @@ export interface ExpenseListItem {
 export interface ExpenseView extends ExpenseListItem {
   categoryId: string;
   payee: PersonBrief | null;
+  /** The member whose welfare this money is for */
+  beneficiary: PersonBrief | null;
   description: string;
   hasReceipt: boolean;
   request: RequestView | null;
@@ -692,4 +708,224 @@ export interface BursaryStart {
 export interface MyStudent {
   person: PersonBrief;
   blocked: string | null;
+}
+
+// Well-being
+
+/** Someone with a login who can look after a case or make check-ins */
+export interface ContactView {
+  id: string;
+  name: string;
+}
+
+export interface NeedView {
+  id: string;
+  kind: WelfareKind;
+  note: string | null;
+  since: IsoDate;
+  endedOn: IsoDate | null;
+}
+
+export interface CaseBrief {
+  id: string;
+  refNo: string;
+  person: PersonBrief;
+  kind: WelfareKind;
+  status: CaseStatus;
+  contact: ContactView;
+  openedOn: IsoDate;
+  closedOn: IsoDate | null;
+  followUpOn: IsoDate | null;
+  /** An open case whose follow-up date has come */
+  isDue: boolean;
+}
+
+export interface CaseView extends CaseBrief {
+  summary: string;
+  outcome: string | null;
+  openedBy: string;
+  support: { id: string; givenOn: IsoDate; note: string; valueCents: number | null; recordedBy: string }[];
+  /** Money spent on this member's welfare from a fund since the case was opened */
+  payments: { id: string; refNo: string; paidOn: IsoDate; amountCents: number; description: string }[];
+  /** Why no more support can be given, for example a lapsed membership */
+  blocked: string | null;
+  canEdit: boolean;
+  canSupport: boolean;
+}
+
+export interface CheckInView {
+  id: string;
+  doneOn: IsoDate;
+  result: CheckInResult;
+  note: string | null;
+  doneBy: string;
+}
+
+export interface CheckInPlanView {
+  id: string;
+  person: PersonBrief;
+  /** So that whoever checks in can call */
+  phone: string | null;
+  reason: CheckInReason;
+  everyDays: number;
+  assignedTo: ContactView;
+  nextDueOn: IsoDate;
+  isOverdue: boolean;
+  endedOn: IsoDate | null;
+  /** Newest first */
+  checkIns: CheckInView[];
+  canRecord: boolean;
+  canEdit: boolean;
+}
+
+export interface CheckInSuggestion {
+  person: PersonBrief;
+  age: number | null;
+  reason: CheckInReason;
+}
+
+export interface MemberWelfare {
+  person: PersonBrief;
+  needs: NeedView[];
+  cases: CaseBrief[];
+  plans: CheckInPlanView[];
+  blocked: string | null;
+}
+
+export interface DirectoryRow {
+  person: PersonBrief;
+  skills: string[];
+  occupation: string | null;
+  residence: string | null;
+  helpsWith: HelpKind[];
+  about: string | null;
+  /** Only when they agreed to share them */
+  phone: string | null;
+  email: string | null;
+}
+
+export interface DirectoryPage extends Page<DirectoryRow> {
+  skills: string[];
+}
+
+export interface DirectoryEntryView {
+  person: PersonBrief;
+  isListed: boolean;
+  /** Why this person cannot be listed */
+  blocked: string | null;
+  helpsWith: HelpKind[];
+  about: string | null;
+  showsContact: boolean;
+  skills: string[];
+}
+
+// Events, announcements and messages
+
+export interface EventBrief {
+  id: string;
+  kind: EventKind;
+  title: string;
+  startsAt: string;
+  place: string | null;
+  isPast: boolean;
+  isCancelled: boolean;
+}
+
+export interface EventView extends EventBrief {
+  details: string | null;
+  minutes: string | null;
+  hasMinutesFile: boolean;
+  cancelReason: string | null;
+  attendance: { person: PersonBrief; status: AttendanceStatus }[];
+  canEdit: boolean;
+}
+
+export interface AnnouncementView {
+  id: string;
+  title: string;
+  body: string;
+  postedOn: IsoDate;
+  postedBy: string;
+  showUntil: IsoDate | null;
+  /** False once it is taken down or its last day has passed */
+  isShown: boolean;
+}
+
+export interface MessageView {
+  id: string;
+  person: PersonBrief;
+  kind: MessageKind;
+  channel: MessageChannel;
+  sentTo: string;
+  subject: string;
+  text: string;
+  status: MessageStatus;
+  error: string | null;
+  at: string;
+}
+
+export interface MessagePage extends Page<MessageView> {
+  /** False while messages on that channel are only written down and not sent */
+  isConnected: Record<MessageChannel, boolean>;
+}
+
+/** What one person has agreed to receive */
+export interface MessageChoices {
+  name: string;
+  phone: string | null;
+  email: string | null;
+  /** Kinds and channels that are turned off */
+  off: { kind: MessageKind; channel: MessageChannel }[];
+}
+
+// Dashboard and reports
+
+export interface CountRow {
+  label: string;
+  count: number;
+}
+
+export interface Dashboard {
+  year: number;
+  /** For administrators and clerks */
+  people: {
+    total: number;
+    living: number;
+    deceased: number;
+    activeMembers: number;
+    nonMembers: number;
+    byGeneration: CountRow[];
+    byGender: CountRow[];
+    byAge: CountRow[];
+    studentsNeedingSupport: number;
+    overdueCheckIns: number;
+    casesToFollowUp: number;
+  } | null;
+  /** For everyone who may see fund balances */
+  money: {
+    collection: { fund: FundView; dueCents: number; paidCents: number }[];
+    funds: FundBalance[];
+    /** Expenses, transfers and corrections */
+    pendingApprovals: number;
+    pendingBursaries: number;
+  } | null;
+}
+
+export type ReportCell = string | number | null;
+
+export interface ReportTable {
+  title: string | null;
+  /** Money is whole cents. A date is YYYY-MM-DD. */
+  columns: { label: string; type: 'text' | 'number' | 'money' | 'date' }[];
+  rows: ReportCell[][];
+  total: ReportCell[] | null;
+}
+
+export interface ReportView {
+  kind: ReportKind;
+  title: string;
+  /** What was asked for: the year, branch and generation */
+  scope: string;
+  notes: string[];
+  tables: ReportTable[];
 }

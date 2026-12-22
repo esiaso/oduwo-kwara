@@ -10,8 +10,14 @@ import { EducationModule } from '../education/education.module.js';
 import { StudentsService } from '../education/students.service.js';
 import { ExpensesModule } from '../expenses/expenses.module.js';
 import { RequestsService } from '../expenses/requests.service.js';
+import { AnnouncementsService } from '../events/announcements.service.js';
+import { EventsModule } from '../events/events.module.js';
+import { EventsService } from '../events/events.service.js';
 import { FamilyService } from '../family/family.service.js';
 import { ChargesService } from '../money/charges.service.js';
+import { CasesService } from '../welfare/cases.service.js';
+import { CheckInsService } from '../welfare/check-ins.service.js';
+import { WelfareModule } from '../welfare/welfare.module.js';
 
 @ApiTags('home')
 @Controller('home')
@@ -23,6 +29,10 @@ export class HomeController {
     private readonly charges: ChargesService,
     private readonly students: StudentsService,
     private readonly bursaries: ReviewService,
+    private readonly cases: CasesService,
+    private readonly checkIns: CheckInsService,
+    private readonly events: EventsService,
+    private readonly announcements: AnnouncementsService,
   ) {}
 
   /** Totals for everyone, and a list of what is waiting for this person's roles. */
@@ -70,14 +80,29 @@ export class HomeController {
         { label: `Open contributions for ${year}`, count: opened === 0 ? 1 : 0, href: '/money/contributions' },
       );
     }
+    const [overdue, followUps, toMake, ownCases, announcements, events] = await Promise.all([
+      canManagePeople(actor) ? this.checkIns.countOverdue({ assignedToId: { not: actor.userId } }) : 0,
+      canManagePeople(actor) ? this.cases.countDue(actor) : 0,
+      this.checkIns.countToMake(actor),
+      this.cases.countDue(actor, true),
+      this.announcements.list(),
+      this.events.next(3),
+    ]);
+    tasks.push(
+      { label: 'Check-ins for you to make', count: toMake, href: '/welfare?tab=check-ins' },
+      { label: 'Overdue check-ins by others', count: overdue, href: '/welfare?tab=check-ins' },
+      { label: 'Welfare cases to follow up', count: canManagePeople(actor) ? followUps : ownCases, href: '/welfare' },
+    );
     return {
       people: people.length,
       living: people.filter((person) => !person.isDeceased).length,
       members: people.filter((person) => person.membership?.status === 'ACTIVE').length,
       tasks: tasks.filter((task) => task.count > 0),
+      announcements: announcements.slice(0, 5),
+      events,
     };
   }
 }
 
-@Module({ imports: [ExpensesModule, EducationModule, BursariesModule], controllers: [HomeController] })
+@Module({ imports: [ExpensesModule, EducationModule, BursariesModule, WelfareModule, EventsModule], controllers: [HomeController] })
 export class HomeModule {}

@@ -11,6 +11,17 @@ export interface Actor {
   ip: string | null;
 }
 
+/** For work the system does by itself, which has to look at every record. It cannot save anything. */
+export const SYSTEM_CLERK: Actor = {
+  userId: '',
+  sessionId: '',
+  displayName: 'The system',
+  personId: null,
+  roles: ['CLERK'],
+  stage: 'FULL',
+  ip: null,
+};
+
 export function hasRole(actor: Actor, ...roles: Role[]): boolean {
   return roles.some((role) => actor.roles.includes(role));
 }

@@ -63,7 +63,12 @@ export class StudentsService {
   }
 
   async countMissing(actor: Actor): Promise<number> {
-    return (await this.studentsOf(actor, thisYear())).rows.filter(FILTERS.MISSING).length;
+    return (await this.missing(actor, thisYear())).length;
+  }
+
+  /** Members of school age whose record for the year has not been made. */
+  async missing(actor: Actor, year: number): Promise<string[]> {
+    return (await this.studentsOf(actor, year)).rows.filter(FILTERS.MISSING).map((row) => row.person.id);
   }
 
   async records(actor: Actor, personId: string): Promise<SchoolRecordView[]> {

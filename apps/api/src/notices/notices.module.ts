@@ -31,6 +31,12 @@ export class NoticesService {
     await tx.notice.createMany({ data: users.map((user) => ({ userId: user.id, text, href })) });
   }
 
+  /** Tells people with a login directly, for example that they have been asked to do something. */
+  async tellUsers(tx: Tx, actor: Actor, userIds: string[], text: string, href: string) {
+    const others = userIds.filter((userId) => userId !== actor.userId);
+    await tx.notice.createMany({ data: others.map((userId) => ({ userId, text, href })) });
+  }
+
   /** Everything unread, then the latest few that were read. */
   async list(actor: Actor): Promise<NoticeView[]> {
     const own = { userId: actor.userId };

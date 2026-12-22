@@ -48,6 +48,27 @@ export class ContributionsService {
 
   async status(actor: Actor, query: StatusQuery): Promise<ContributionStatusPage> {
     const pageSize = 50;
+    const rows = await this.standings(actor, query);
+    const field = query.fund === 'EDUCATION' ? 'education' : 'general';
+    const counts: Record<ContributionState, number> = { PAID: 0, PART: 0, UNPAID: 0, EXEMPT: 0 };
+    for (const row of rows) counts[row[field].state] += 1;
+    const shown = query.state ? rows.filter((row) => row[field].state === query.state) : rows;
+    return {
+      total: shown.length,
+      page: query.page,
+      pageSize,
+      items: shown.slice((query.page - 1) * pageSize, query.page * pageSize),
+      counts,
+      dueCents: rows.reduce((sum, row) => sum + row[field].dueCents, 0),
+      paidCents: rows.reduce((sum, row) => sum + row[field].paidCents, 0),
+    };
+  }
+
+  /** How every member stands for one year, in order of name. */
+  async standings(
+    actor: Actor,
+    query: { year: number; branch?: string; generation?: number; search?: string | null },
+  ): Promise<ContributionRow[]> {
     const [family, accounts, funds, start, rules] = await Promise.all([
       this.family.snapshot(),
       this.accounts(this.prisma),
@@ -86,21 +107,7 @@ export class ContributionsService {
         overdueCents: settled.reduce((sum, entry) => sum + overdue(entry, now), 0),
       });
     }
-    rows.sort((a, b) => a.person.fullName.localeCompare(b.person.fullName));
-
-    const field = query.fund === 'EDUCATION' ? 'education' : 'general';
-    const counts: Record<ContributionState, number> = { PAID: 0, PART: 0, UNPAID: 0, EXEMPT: 0 };
-    for (const row of rows) counts[row[field].state] += 1;
-    const shown = query.state ? rows.filter((row) => row[field].state === query.state) : rows;
-    return {
-      total: shown.length,
-      page: query.page,
-      pageSize,
-      items: shown.slice((query.page - 1) * pageSize, query.page * pageSize),
-      counts,
-      dueCents: rows.reduce((sum, row) => sum + row[field].dueCents, 0),
-      paidCents: rows.reduce((sum, row) => sum + row[field].paidCents, 0),
-    };
+    return rows.sort((a, b) => a.person.fullName.localeCompare(b.person.fullName));
   }
 
   /** What one member owes now, shown while a payment is being recorded. */
@@ -196,6 +203,26 @@ export class ContributionsService {
       }),
     );
     return new Map(totals);
+  }
+
+  /** For each member with something unpaid: what is late, and the next amount due between two days. */
+  async unpaid(from: Date, until: Date): Promise<Map<string, { lateCents: number; soon: { dueOn: Date; amountCents: number } | null }>> {
+    const [accounts, funds] = await Promise.all([this.accounts(this.prisma), this.mainFunds(this.prisma)]);
+    const result = new Map<string, { lateCents: number; soon: { dueOn: Date; amountCents: number } | null }>();
+    for (const account of accounts.values()) {
+      const settled = funds.map((fund) => account.settlement(fund.id));
+      const lateCents = settled.reduce((sum, entry) => sum + overdue(entry, from), 0);
+      const open = settled
+        .flatMap((entry) => entry.charges)
+        .filter((charge) => !charge.exempt && charge.paidCents < charge.amountCents && charge.dueOn >= from && charge.dueOn <= until)
+        .sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime());
+      const dueOn = open[0]?.dueOn;
+      const amountCents = open
+        .filter((charge) => charge.dueOn.getTime() === dueOn?.getTime())
+        .reduce((sum, charge) => sum + charge.amountCents - charge.paidCents, 0);
+      if (lateCents > 0 || dueOn) result.set(account.personId, { lateCents, soon: dueOn ? { dueOn, amountCents } : null });
+    }
+    return result;
   }
 
   // Exemptions --------------------------------------------------------------

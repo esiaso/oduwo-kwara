@@ -20,6 +20,8 @@ export class ExpenseDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'Say who will be paid' }) @MaxLength(120) payeeName: string;
   /** Set when the payee is in the family, so that close relatives cannot approve it. */
   @IsOptional() @IsUUID() payeePersonId?: string | null;
+  /** Set when the money is welfare support for a member, who must be active when it is asked for, approved and paid. */
+  @IsOptional() @IsUUID() beneficiaryPersonId?: string | null;
   @Trim() @IsString() @IsNotEmpty({ message: 'Describe the expense' }) @MaxLength(1000) description: string;
 }
 

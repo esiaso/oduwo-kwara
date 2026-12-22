@@ -28,7 +28,8 @@ export type CounterName =
   | 'transfer_no'
   | 'reversal_no'
   | 'bursary_no'
-  | 'disbursement_no';
+  | 'disbursement_no'
+  | 'case_no';
 
 /** The next number in a series. Two people asking at once wait for each other. */
 export async function nextNumber(tx: Tx, name: CounterName): Promise<number> {

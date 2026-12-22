@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { ENV, type Env } from './common/env.js';
+import { MessagesService } from './messages/messages.service.js';
 import { ChargesService } from './money/charges.service.js';
 import { setupApp } from './setup-app.js';
 
@@ -19,6 +20,7 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 app.get(ChargesService).startTimer();
+app.get(MessagesService).startTimer();
 
 const env = app.get<Env>(ENV);
 await app.listen(env.port, env.host);

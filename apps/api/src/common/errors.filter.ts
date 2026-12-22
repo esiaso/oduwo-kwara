@@ -25,6 +25,10 @@ const DATABASE_RULES: Record<string, string> = {
   award_is_permanent: 'This award has been agreed, so it cannot be changed.',
   bursary_not_payable: 'This bursary cannot be paid now.',
   more_than_awarded: 'That is more than is left of the award.',
+  support_needs_active_member: 'Only active members can receive support, and this membership is not active.',
+  case_is_closed: 'This case is closed.',
+  one_open_need: 'That need is already recorded for this member.',
+  one_check_in_plan: 'Someone is already checking on this member for that reason.',
   fund_would_be_overspent: 'The fund does not hold enough money for this.',
   death_not_before_birth: 'The date of death cannot be before the date of birth.',
 };

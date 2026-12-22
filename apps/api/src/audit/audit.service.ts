@@ -34,6 +34,8 @@ const SENSITIVE = new Set([
   'outcomeNote',
   'household',
   'otherSupport',
+  'welfareKind',
+  'checkInResult',
 ]);
 
 @Injectable()

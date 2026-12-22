@@ -50,6 +50,7 @@ export class ExpensesService {
       include: {
         category: true,
         fund: true,
+        beneficiary: true,
         requestedBy: true,
         paidBy: true,
         approvals: { include: { user: true }, orderBy: { createdAt: 'asc' } },
@@ -67,6 +68,7 @@ export class ExpensesService {
       ...listItem(row),
       categoryId: row.categoryId,
       payee: row.payeePersonId ? (await this.family.snapshot()).brief(actor, row.payeePersonId) : null,
+      beneficiary: row.beneficiary ? (await this.family.snapshot()).brief(actor, row.beneficiary.personId) : null,
       description: row.description,
       hasReceipt: row.receiptFileId !== null,
       request: row.submittedAt && row.status !== 'DRAFT' ? await this.requests.expenseRequest(actor, id) : null,
@@ -93,7 +95,7 @@ export class ExpensesService {
     return this.prisma.$transaction(async (tx) => {
       const category = await this.activeCategory(tx, dto.categoryId);
       const refNo = `E-${String(await nextNumber(tx, 'expense_no')).padStart(4, '0')}`;
-      const { id } = await tx.expense.create({ data: { refNo, ...columns(dto), requestedById: actor.userId } });
+      const { id } = await tx.expense.create({ data: { refNo, ...(await this.columns(tx, dto)), requestedById: actor.userId } });
       await this.audit.record(tx, actor, {
         action: 'CREATE',
         entity: 'expense',
@@ -114,7 +116,7 @@ export class ExpensesService {
       const wasSubmitted = before.status !== 'DRAFT';
       await tx.expense.update({
         where: { id },
-        data: { ...columns(dto), status: 'DRAFT', round: before.round + (wasSubmitted ? 1 : 0) },
+        data: { ...(await this.columns(tx, dto)), status: 'DRAFT', round: before.round + (wasSubmitted ? 1 : 0) },
       });
       await this.audit.recordChange(tx, actor, {
         action: 'UPDATE',
@@ -123,6 +125,7 @@ export class ExpensesService {
         summary: `Changed expense ${before.refNo}${wasSubmitted ? ', which cancelled its approvals' : ''}`,
         old: {
           ...before,
+          beneficiaryPersonId: before.beneficiary?.personId ?? null,
           amountCents: cents(before.amountCents),
           expenseOn: formatDate(before.expenseOn),
         },
@@ -135,7 +138,7 @@ export class ExpensesService {
     await this.prisma.$transaction(async (tx) => {
       const expense = await this.lockOwn(tx, actor, id);
       if (expense.status !== 'DRAFT') throw new ConflictException('This has already been submitted');
-      await this.requireActiveBeneficiary(tx, expense.fundId);
+      await this.requireActiveBeneficiary(tx, expense);
       await this.funds.requireAvailable(tx, expense.fundId, cents(expense.amountCents));
       await tx.expense.update({
         where: { id },
@@ -175,7 +178,7 @@ export class ExpensesService {
         where: { expenseId: id, round: expense.round, userId: actor.userId, decision: 'APPROVE' },
       });
       if (approved > 0) throw new ForbiddenException('You approved this, so another treasurer has to pay it');
-      await this.requireActiveBeneficiary(tx, expense.fundId);
+      await this.requireActiveBeneficiary(tx, expense);
       const amount = cents(expense.amountCents);
       await this.funds.requireAvailable(tx, expense.fundId, amount, amount);
       const paidOn = parseDate(dto.paidOn);
@@ -223,7 +226,7 @@ export class ExpensesService {
 
   // Checks -------------------------------------------------------------------
 
-  private async lockOwn(tx: Tx, actor: Actor, id: string): Promise<Expense> {
+  private async lockOwn(tx: Tx, actor: Actor, id: string): Promise<LockedExpense> {
     const expense = await lockExpense(tx, id);
     if (expense.requestedById !== actor.userId) throw new ForbiddenException('Only the person who entered this expense can do that');
     return expense;
@@ -235,23 +238,37 @@ export class ExpensesService {
     return category;
   }
 
-  private async requireActiveBeneficiary(tx: Tx, fundId: string) {
+  private async requireActiveBeneficiary(tx: Tx, { fundId, beneficiary }: LockedExpense) {
     const paysFrom = await tx.fund.findUniqueOrThrow({
       where: { id: fundId },
       include: { appeal: { include: { beneficiary: { include: { person: true } } } } },
     });
-    const lapsed = lapsedMembership({ kind: 'expense', paysFrom });
+    const lapsed = lapsedMembership({ kind: 'expense', paysFrom, beneficiary });
     if (lapsed) throw new ConflictException(lapsed);
+  }
+
+  private async columns(tx: Tx, { beneficiaryPersonId, ...dto }: ExpenseDto) {
+    const beneficiary = beneficiaryPersonId
+      ? await tx.membership.findUnique({ where: { personId: beneficiaryPersonId } })
+      : null;
+    if (beneficiaryPersonId && beneficiary?.status !== 'ACTIVE') {
+      throw new ConflictException('Only active members can receive support. Choose an active member');
+    }
+    return {
+      ...dto,
+      expenseOn: parseDate(dto.expenseOn),
+      payeePersonId: dto.payeePersonId ?? null,
+      beneficiaryId: beneficiary?.id ?? null,
+    };
   }
 }
 
-async function lockExpense(tx: Tx, id: string): Promise<Expense> {
-  await tx.$queryRaw`SELECT 1 FROM expenses WHERE id = ${id}::uuid FOR UPDATE`;
-  return tx.expense.findUniqueOrThrow({ where: { id } });
-}
+const withBeneficiary = { beneficiary: { include: { person: true } } } as const;
+type LockedExpense = Prisma.ExpenseGetPayload<{ include: typeof withBeneficiary }>;
 
-function columns(dto: ExpenseDto) {
-  return { ...dto, expenseOn: parseDate(dto.expenseOn), payeePersonId: dto.payeePersonId ?? null };
+async function lockExpense(tx: Tx, id: string): Promise<LockedExpense> {
+  await tx.$queryRaw`SELECT 1 FROM expenses WHERE id = ${id}::uuid FOR UPDATE`;
+  return tx.expense.findUniqueOrThrow({ where: { id }, include: withBeneficiary });
 }
 
 function listItem(row: Expense & { category: ExpenseCategory; fund: Fund }): ExpenseListItem {
