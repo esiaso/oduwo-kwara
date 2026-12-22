@@ -4,7 +4,10 @@ import { ApiTags } from '@nestjs/swagger';
 import { type Actor, canManagePeople, hasRole } from '../common/actor.js';
 import { CurrentActor } from '../common/decorators.js';
 import { PrismaService } from '../common/prisma.service.js';
+import { ExpensesModule } from '../expenses/expenses.module.js';
+import { RequestsService } from '../expenses/requests.service.js';
 import { FamilyService } from '../family/family.service.js';
+import { ChargesService } from '../money/charges.service.js';
 
 @ApiTags('home')
 @Controller('home')
@@ -12,6 +15,8 @@ export class HomeController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly family: FamilyService,
+    private readonly requests: RequestsService,
+    private readonly charges: ChargesService,
   ) {}
 
   /** Totals for everyone, and a list of what is waiting for this person's roles. */
@@ -38,6 +43,22 @@ export class HomeController {
       const invited = await this.prisma.user.count({ where: { passwordHash: null, disabledAt: null } });
       tasks.push({ label: 'Users who have not signed in yet', count: invited, href: '/users' });
     }
+    if (hasRole(actor, 'COMMITTEE')) {
+      tasks.push({ label: 'Waiting for your approval', count: await this.requests.countForApprover(actor), href: '/approvals' });
+    }
+    if (hasRole(actor, 'TREASURER')) {
+      const year = await this.charges.currentYear();
+      const [toPay, rejected, opened] = await Promise.all([
+        this.prisma.expense.count({ where: { status: 'APPROVED' } }),
+        this.prisma.expense.count({ where: { status: 'REJECTED', requestedById: actor.userId } }),
+        this.prisma.contributionRule.count({ where: { year } }),
+      ]);
+      tasks.push(
+        { label: 'Approved expenses to pay', count: toPay, href: '/money/expenses?status=APPROVED' },
+        { label: 'Your expenses that were rejected', count: rejected, href: '/money/expenses?status=REJECTED' },
+        { label: `Open contributions for ${year}`, count: opened === 0 ? 1 : 0, href: '/money/contributions' },
+      );
+    }
     return {
       people: people.length,
       living: people.filter((person) => !person.isDeceased).length,
@@ -47,5 +68,5 @@ export class HomeController {
   }
 }
 
-@Module({ controllers: [HomeController] })
+@Module({ imports: [ExpensesModule], controllers: [HomeController] })
 export class HomeModule {}

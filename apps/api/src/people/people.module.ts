@@ -235,6 +235,6 @@ export class ReviewController {
   imports: [MembershipsModule],
   controllers: [PeopleController, PhotosController, ReviewController],
   providers: [PeopleService, ProfileService, FilesService],
-  exports: [PeopleService],
+  exports: [PeopleService, FilesService],
 })
 export class PeopleModule {}

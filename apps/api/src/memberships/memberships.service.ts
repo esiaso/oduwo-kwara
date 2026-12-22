@@ -5,6 +5,7 @@ import { formatDate, parseDate, today } from '../common/dates.js';
 import { nextNumber, PrismaService, type Tx } from '../common/prisma.service.js';
 import { type FamilySnapshot, FamilyService } from '../family/family.service.js';
 import type { MembershipStatus } from '../generated/prisma/client.js';
+import { ChargesService } from '../money/charges.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { ChangeMembershipDto } from './memberships.dto.js';
 
@@ -21,6 +22,7 @@ export class MembershipsService {
     private readonly family: FamilyService,
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
+    private readonly charges: ChargesService,
   ) {}
 
   /** Why this person may not be registered, or null if they may. */
@@ -37,7 +39,10 @@ export class MembershipsService {
   }
 
   async register(actor: Actor, personId: string, registeredOn: string | null): Promise<void> {
-    await this.prisma.$transaction((tx) => this.registerIn(tx, actor, personId, registeredOn));
+    await this.prisma.$transaction(async (tx) => {
+      await this.registerIn(tx, actor, personId, registeredOn);
+      await this.charges.bringUpToDate(tx);
+    });
   }
 
   /** Registers one person. A spouse or child is never registered along with them. */
@@ -92,6 +97,7 @@ export class MembershipsService {
         await this.requireConsent(tx, personId, family.get(personId).fullName);
       }
       await this.changeIn(tx, actor, personId, dto.status, parseDate(dto.effectiveOn), dto.reason);
+      await this.charges.bringUpToDate(tx);
     });
   }
 

@@ -11,6 +11,7 @@ import { LinksService } from '../family/links.service.js';
 import { nameOverlap } from '../family/names.js';
 import { FilesService } from '../files/files.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { ChargesService } from '../money/charges.service.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
 import type {
   ConsentDto,
@@ -35,6 +36,7 @@ export class PeopleService {
     private readonly audit: AuditService,
     private readonly crypto: CryptoService,
     private readonly files: FilesService,
+    private readonly charges: ChargesService,
   ) {}
 
   async list(actor: Actor, query: PeopleQuery): Promise<Page<PersonListItem>> {
@@ -92,7 +94,11 @@ export class PeopleService {
         throw new ConflictException({ message: 'This person may already be recorded', duplicates: matches });
       }
     }
-    return this.prisma.$transaction((tx) => this.registerIn(tx, actor, dto));
+    return this.prisma.$transaction(async (tx) => {
+      const registered = await this.registerIn(tx, actor, dto);
+      if (registered.memberNo) await this.charges.bringUpToDate(tx);
+      return registered;
+    });
   }
 
   async registerIn(tx: Tx, actor: Actor, dto: RegisterPersonDto): Promise<{ id: string; memberNo: string | null }> {

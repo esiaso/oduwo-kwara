@@ -51,12 +51,53 @@ export class FilesService {
     return file.id;
   }
 
+  /**
+   * Keeps a receipt or other proof. Pictures are redrawn, which makes them
+   * smaller and removes anything hidden inside. PDF files are kept as they are.
+   */
+  async saveDocument(tx: Tx, actor: Actor, upload: Buffer, sensitivity: string): Promise<string> {
+    const isPdf = upload.subarray(0, 5).toString('latin1') === '%PDF-';
+    let content = upload;
+    if (!isPdf) {
+      try {
+        content = await sharp(upload, { limitInputPixels: 50_000_000 })
+          .rotate()
+          .resize(1800, 1800, { fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 80 })
+          .toBuffer();
+      } catch {
+        throw new BadRequestException('That file could not be read. Use a photo or a PDF');
+      }
+    }
+    const storageKey = randomUUID();
+    await mkdir(this.root, { recursive: true });
+    await writeFile(this.documentPath(storageKey), content, { mode: 0o600 });
+    const file = await tx.storedFile.create({
+      data: {
+        storageKey,
+        mimeType: isPdf ? 'application/pdf' : 'image/webp',
+        sizeBytes: content.length,
+        sensitivity,
+        uploadedById: actor.userId,
+      },
+    });
+    return file.id;
+  }
+
+  openDocument(storageKey: string) {
+    return createReadStream(this.documentPath(storageKey));
+  }
+
   open(storageKey: string, size: PhotoSize) {
     return createReadStream(this.path(storageKey, size));
   }
 
   async remove(storageKey: string) {
     for (const size of ['full', 'thumb'] as const) await unlink(this.path(storageKey, size)).catch(() => {});
+  }
+
+  private documentPath(storageKey: string) {
+    return join(this.root, `${storageKey}-document`);
   }
 
   private path(storageKey: string, size: PhotoSize) {

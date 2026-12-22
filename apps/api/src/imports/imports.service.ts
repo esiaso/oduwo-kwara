@@ -10,6 +10,7 @@ import { LinksService } from '../family/links.service.js';
 import { nameOverlap } from '../family/names.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
 import type { RegisterPersonDto } from '../people/people.dto.js';
+import { ChargesService } from '../money/charges.service.js';
 import { PeopleService } from '../people/people.service.js';
 import { type ParsedRow, parseRow, type RawRow } from './columns.js';
 import { readRows, toCsv } from './spreadsheet.js';
@@ -36,6 +37,7 @@ export class ImportsService {
     private readonly memberships: MembershipsService,
     private readonly family: FamilyService,
     private readonly audit: AuditService,
+    private readonly charges: ChargesService,
   ) {}
 
   /** Tries the whole import for real, then undoes it, so the preview finds every problem. */
@@ -90,6 +92,7 @@ export class ImportsService {
           `Nothing was imported. ${failed.length === 1 ? '1 row has' : `${failed.length} rows have`} a problem, starting with row ${failed[0]!.rowNo}: ${failed[0]!.errors[0]}`,
         );
       }
+      await this.charges.bringUpToDate(tx);
       await tx.importBatch.update({ where: { id }, data: { status: 'COMMITTED', committedAt: new Date() } });
       await this.audit.record(tx, actor, {
         action: 'IMPORT',
