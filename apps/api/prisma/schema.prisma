@@ -1,0 +1,429 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum DatePrecision {
+  EXACT
+  ESTIMATED
+  YEAR
+}
+
+enum ParentKind {
+  BIOLOGICAL
+  ADOPTIVE
+  GUARDIAN
+  STEP
+}
+
+enum MarriageType {
+  CUSTOMARY
+  CIVIL
+  CHRISTIAN
+  ISLAMIC
+  HINDU
+  COHABITING
+  OTHER
+}
+
+enum MarriageStatus {
+  MARRIED
+  SEPARATED
+  DIVORCED
+  WIDOWED
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  ENDED
+}
+
+enum Role {
+  ADMIN
+  CLERK
+  TREASURER
+  COMMITTEE
+  MEMBER
+  AUDITOR
+}
+
+enum SessionStage {
+  ENROL_TWO_FACTOR
+  VERIFY_TWO_FACTOR
+  FULL
+}
+
+enum ConsentCapacity {
+  SELF
+  PARENT
+  GUARDIAN
+}
+
+enum ConsentMethod {
+  SIGNED_FORM
+  VERBAL
+  ELECTRONIC
+}
+
+enum FlagKind {
+  DUPLICATE
+  AGE_GAP
+  UNCLEAR_AGE
+  CLOSE_RELATIVES
+  MEMBERSHIP_REVIEW
+}
+
+enum ImportStatus {
+  PREVIEW
+  COMMITTED
+  CANCELLED
+}
+
+/// Everyone in the tree, whether or not they are a member.
+model Person {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  refNo             String        @unique @map("ref_no")
+  fullName          String        @map("full_name")
+  otherNames        String?       @map("other_names")
+  gender            Gender
+  birthDate         DateTime?     @map("birth_date") @db.Date
+  birthPrecision    DatePrecision @default(EXACT) @map("birth_precision")
+  phone             String?
+  email             String?
+  idNumberEncrypted String?       @map("id_number_encrypted")
+  /// Keyed hash, used only to spot the same ID number entered twice.
+  idNumberHash      String?       @map("id_number_hash")
+  residence         String?
+  occupation        String?
+  photoFileId       String?       @unique @map("photo_file_id") @db.Uuid
+  isFounder         Boolean       @default(false) @map("is_founder")
+  parentUnknownNote String?       @map("parent_unknown_note")
+  isDeceased        Boolean       @default(false) @map("is_deceased")
+  deathDate         DateTime?     @map("death_date") @db.Date
+  burialPlace       String?       @map("burial_place")
+  tribute           String?
+  archivedAt        DateTime?     @map("archived_at") @db.Timestamptz
+  archiveReason     String?       @map("archive_reason")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  photo          StoredFile?    @relation(fields: [photoFileId], references: [id])
+  parentLinks    ParentChild[]  @relation("child")
+  childLinks     ParentChild[]  @relation("parent")
+  marriagesA     Marriage[]     @relation("partnerA")
+  marriagesB     Marriage[]     @relation("partnerB")
+  membership     Membership?
+  user           User?
+  consents       Consent[]      @relation("consentFor")
+  consentsGiven  Consent[]      @relation("consentBy")
+  nextOfKin      NextOfKin[]
+  skills         PersonSkill[]
+  flags          ReviewFlag[]   @relation("flagPerson")
+  flagsAsOther   ReviewFlag[]   @relation("flagOther")
+
+  @@index([idNumberHash])
+  @@map("persons")
+}
+
+/// One row per parent and child.
+model ParentChild {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  parentId   String     @map("parent_id") @db.Uuid
+  childId    String     @map("child_id") @db.Uuid
+  kind       ParentKind @default(BIOLOGICAL)
+  marriageId String?    @map("marriage_id") @db.Uuid
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  parent   Person    @relation("parent", fields: [parentId], references: [id], onDelete: Restrict)
+  child    Person    @relation("child", fields: [childId], references: [id], onDelete: Restrict)
+  marriage Marriage? @relation(fields: [marriageId], references: [id], onDelete: Restrict)
+
+  @@unique([parentId, childId])
+  @@index([childId])
+  @@map("parent_child")
+}
+
+model Marriage {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  partnerAId String        @map("partner_a_id") @db.Uuid
+  partnerBId String        @map("partner_b_id") @db.Uuid
+  type      MarriageType
+  status    MarriageStatus @default(MARRIED)
+  startDate DateTime?      @map("start_date") @db.Date
+  endDate   DateTime?      @map("end_date") @db.Date
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  partnerA Person        @relation("partnerA", fields: [partnerAId], references: [id], onDelete: Restrict)
+  partnerB Person        @relation("partnerB", fields: [partnerBId], references: [id], onDelete: Restrict)
+  children ParentChild[]
+
+  @@index([partnerAId])
+  @@index([partnerBId])
+  @@map("marriages")
+}
+
+/// A person without a row here is a non-member.
+model Membership {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  personId     String           @unique @map("person_id") @db.Uuid
+  memberNo     String           @unique @map("member_no")
+  status       MembershipStatus @default(ACTIVE)
+  registeredOn DateTime         @map("registered_on") @db.Date
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  person Person            @relation(fields: [personId], references: [id], onDelete: Restrict)
+  events MembershipEvent[]
+
+  @@map("memberships")
+}
+
+/// Insert only: a trigger refuses changes.
+model MembershipEvent {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  membershipId String            @map("membership_id") @db.Uuid
+  fromStatus   MembershipStatus? @map("from_status")
+  toStatus     MembershipStatus  @map("to_status")
+  effectiveOn  DateTime          @map("effective_on") @db.Date
+  reason       String
+  recordedById String?           @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  recordedBy User?      @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([membershipId])
+  @@map("membership_events")
+}
+
+model Consent {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  personId     String          @map("person_id") @db.Uuid
+  givenById    String          @map("given_by_id") @db.Uuid
+  capacity     ConsentCapacity
+  method       ConsentMethod
+  purpose      String
+  givenOn      DateTime        @map("given_on") @db.Date
+  withdrawnOn  DateTime?       @map("withdrawn_on") @db.Date
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  person  Person @relation("consentFor", fields: [personId], references: [id], onDelete: Restrict)
+  givenBy Person @relation("consentBy", fields: [givenById], references: [id], onDelete: Restrict)
+
+  @@index([personId])
+  @@map("consents")
+}
+
+model NextOfKin {
+  id       String  @id @default(uuid(7)) @db.Uuid
+  personId String  @map("person_id") @db.Uuid
+  name     String
+  relation String?
+  phone    String?
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([personId])
+  @@map("next_of_kin")
+}
+
+model Skill {
+  id     String        @id @default(uuid(7)) @db.Uuid
+  name   String        @unique
+  people PersonSkill[]
+
+  @@map("skills")
+}
+
+model PersonSkill {
+  personId String @map("person_id") @db.Uuid
+  skillId  String @map("skill_id") @db.Uuid
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+  skill  Skill  @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@id([personId, skillId])
+  @@map("person_skills")
+}
+
+/// Things a clerk should look at. The record is saved; the flag asks for a check.
+model ReviewFlag {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  kind           FlagKind
+  personId       String    @map("person_id") @db.Uuid
+  otherPersonId  String?   @map("other_person_id") @db.Uuid
+  detail         String
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz
+  resolvedById   String?   @map("resolved_by_id") @db.Uuid
+  resolutionNote String?   @map("resolution_note")
+
+  person      Person  @relation("flagPerson", fields: [personId], references: [id], onDelete: Cascade)
+  otherPerson Person? @relation("flagOther", fields: [otherPersonId], references: [id], onDelete: Cascade)
+  resolvedBy  User?   @relation(fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  @@index([resolvedAt])
+  @@map("review_flags")
+}
+
+model ImportBatch {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  fileName     String       @map("file_name")
+  status       ImportStatus @default(PREVIEW)
+  uploadedById String       @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  committedAt  DateTime?    @map("committed_at") @db.Timestamptz
+
+  uploadedBy User        @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  rows       ImportRow[]
+
+  @@map("import_batches")
+}
+
+model ImportRow {
+  id       String @id @default(uuid(7)) @db.Uuid
+  batchId  String @map("batch_id") @db.Uuid
+  rowNo    Int    @map("row_no")
+  data     Json
+  errors   Json   @default("[]")
+  warnings Json   @default("[]")
+
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, rowNo])
+  @@map("import_rows")
+}
+
+model User {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  personId           String?   @unique @map("person_id") @db.Uuid
+  displayName        String    @map("display_name")
+  phone              String?   @unique
+  email              String?   @unique
+  passwordHash       String?   @map("password_hash")
+  twoFactorSecret    String?   @map("two_factor_secret")
+  twoFactorEnabledAt DateTime? @map("two_factor_enabled_at") @db.Timestamptz
+  /// Last accepted code period, so a code works only once.
+  twoFactorLastStep  Int?      @map("two_factor_last_step")
+  failedLogins       Int       @default(0) @map("failed_logins")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz
+  setupTokenHash     String?   @unique @map("setup_token_hash")
+  setupExpiresAt     DateTime? @map("setup_expires_at") @db.Timestamptz
+  disabledAt         DateTime? @map("disabled_at") @db.Timestamptz
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  person           Person?           @relation(fields: [personId], references: [id], onDelete: Restrict)
+  roles            UserRole[]        @relation("userRoles")
+  rolesGranted     UserRole[]        @relation("grantedRoles")
+  sessions         Session[]
+  membershipEvents MembershipEvent[]
+  flagsResolved    ReviewFlag[]
+  importBatches    ImportBatch[]
+  settings         PolicySetting[]
+  files            StoredFile[]
+
+  @@map("users")
+}
+
+model UserRole {
+  userId      String   @map("user_id") @db.Uuid
+  role        Role
+  grantedById String?  @map("granted_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user      User  @relation("userRoles", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy User? @relation("grantedRoles", fields: [grantedById], references: [id], onDelete: Restrict)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+model Session {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  tokenHash  String       @unique @map("token_hash")
+  userId     String       @map("user_id") @db.Uuid
+  stage      SessionStage
+  userAgent  String?      @map("user_agent")
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  lastSeenAt DateTime     @default(now()) @map("last_seen_at") @db.Timestamptz
+  expiresAt  DateTime     @map("expires_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// The last number given out, for member numbers and similar.
+model Counter {
+  name  String @id
+  value Int
+
+  @@map("counters")
+}
+
+/// Dated values, so that a past year keeps the rules it had.
+model PolicySetting {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  key           String
+  value         Json
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  setById       String?  @map("set_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  setBy User? @relation(fields: [setById], references: [id], onDelete: Restrict)
+
+  @@unique([key, effectiveFrom])
+  @@map("policy_settings")
+}
+
+model StoredFile {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  storageKey   String   @unique @map("storage_key")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  sensitivity  String
+  uploadedById String?  @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  uploadedBy User?   @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  person     Person?
+
+  @@map("files")
+}
+
+/// Insert only. The database fills id, at and the hashes in a trigger.
+model AuditLog {
+  id           BigInt   @id @default(0)
+  at           DateTime @default(now()) @db.Timestamptz
+  userId       String?  @map("user_id") @db.Uuid
+  userName     String?  @map("user_name")
+  action       String
+  entity       String
+  entityId     String?  @map("entity_id")
+  summary      String
+  oldValues    Json?    @map("old_values")
+  newValues    Json?    @map("new_values")
+  ip           String?
+  previousHash String   @default("") @map("previous_hash")
+  hash         String   @default("")
+
+  @@index([entity, entityId])
+  @@index([at])
+  @@index([userId])
+  @@map("audit_log")
+}

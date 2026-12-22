@@ -1,0 +1,22 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AppModule } from './app.module.js';
+import { ENV, type Env } from './common/env.js';
+import { setupApp } from './setup-app.js';
+
+const app = await NestFactory.create<NestExpressApplication>(AppModule);
+setupApp(app);
+
+if (process.env.NODE_ENV !== 'production') {
+  const document = SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder().setTitle('Family registry API').setVersion('1').addCookieAuth('family_session').build(),
+  );
+  SwaggerModule.setup('api/docs', app, document);
+}
+
+const env = app.get<Env>(ENV);
+await app.listen(env.port, env.host);
+console.log(`API running on port ${env.port}`);

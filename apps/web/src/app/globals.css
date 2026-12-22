@@ -1,0 +1,75 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-page: #f4f6f3;
+  --color-card: #ffffff;
+  --color-ink: #1b2420;
+  --color-soft: #56635c;
+  --color-line: #d5dcd6;
+  --color-brand: #1d5c43;
+  --color-brand-dark: #14442f;
+  --color-brand-tint: #e4efe8;
+  --color-warn: #8a4b08;
+  --color-warn-tint: #fdf0dc;
+  --color-bad: #a3261d;
+  --color-bad-tint: #fbe9e7;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled),
+  [role='button'],
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--color-brand) 55%, transparent);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(20 30 25 / 0.5);
+  }
+  h1 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  /* 16px text stops phones from zooming in when a box is tapped. */
+  .input {
+    @apply block min-h-12 w-full rounded-lg border border-[#9aa89f] bg-white px-3 py-2 text-base;
+  }
+  .input[aria-invalid='true'] {
+    @apply border-bad;
+  }
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 py-2 text-center text-base font-semibold disabled:opacity-55;
+  }
+  .btn-main {
+    @apply bg-brand text-white hover:bg-brand-dark;
+  }
+  .btn-plain {
+    @apply border border-[#9aa89f] bg-white text-ink hover:bg-brand-tint;
+  }
+  .btn-bad {
+    @apply border border-bad bg-white text-bad hover:bg-bad-tint;
+  }
+  .link {
+    @apply font-semibold text-brand underline underline-offset-2;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "family-registry",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "npm run build -w @family/shared && npm run build -w @family/api && npm run build -w @family/web",
+    "typecheck": "npm run build -w @family/shared && npm run typecheck -w @family/api && npm run typecheck -w @family/web",
+    "test": "npm run build -w @family/shared && npm test -w @family/api",
+    "dev:api": "npm run dev -w @family/api",
+    "dev:web": "npm run dev -w @family/web",
+    "db:migrate": "npm run db:migrate -w @family/api",
+    "db:seed": "npm run db:seed -w @family/api",
+    "text:extract": "node scripts/extract-text.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "mysql2": "^3.24.7"
+  }
+}
