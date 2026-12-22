@@ -8,6 +8,7 @@ import { PrismaService } from '../common/prisma.service.js';
 import { FamilyService } from '../family/family.service.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
 import { PeopleService } from '../people/people.service.js';
+import { addSampleMoney } from './add-sample-money.js';
 import { SAMPLE_FAMILY } from './sample-family.js';
 
 /** For trying the system out. Never use these accounts with real people's details. */
@@ -17,9 +18,17 @@ const SAMPLE_USERS: { email: string; name: string; roles: Role[]; person?: strin
   { email: 'clerk@example.com', name: 'Sample Clerk', roles: ['CLERK'] },
   { email: 'treasurer@example.com', name: 'Sample Treasurer', roles: ['TREASURER'] },
   { email: 'committee@example.com', name: 'Beatrice Akinyi Okoth', roles: ['COMMITTEE', 'MEMBER'], person: 'beatrice' },
+  { email: 'committee2@example.com', name: 'Paul Omolo Onyango', roles: ['COMMITTEE', 'MEMBER'], person: 'paul' },
+  { email: 'committee3@example.com', name: 'Fatuma Hassan Ali', roles: ['COMMITTEE', 'MEMBER'], person: 'fatuma' },
   { email: 'member@example.com', name: 'Pamela Atieno Ouma', roles: ['MEMBER'], person: 'pamela' },
   { email: 'auditor@example.com', name: 'Sample Auditor', roles: ['AUDITOR'] },
 ];
+
+const userIds = new Map<string, string>();
+function actorFor(email: string): Actor {
+  const { name, roles } = SAMPLE_USERS.find((user) => user.email === email)!;
+  return { userId: userIds.get(email)!, sessionId: '', displayName: name, personId: null, roles, stage: 'FULL', ip: null };
+}
 
 const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
 const prisma = app.get(PrismaService);
@@ -32,22 +41,13 @@ try {
   if ((await prisma.person.count()) > 0) throw new Error('There are already people here. Sample data needs an empty database.');
 
   const passwordHash = await hash(PASSWORD);
-  const userIds = new Map<string, string>();
   for (const user of SAMPLE_USERS) {
     const { id } = await prisma.user.create({
       data: { displayName: user.name, email: user.email, passwordHash, roles: { create: user.roles.map((role) => ({ role })) } },
     });
     userIds.set(user.email, id);
   }
-  const clerk: Actor = {
-    userId: userIds.get('clerk@example.com')!,
-    sessionId: '',
-    displayName: 'Sample Clerk',
-    personId: null,
-    roles: ['CLERK'],
-    stage: 'FULL',
-    ip: null,
-  };
+  const clerk = actorFor('clerk@example.com');
 
   await prisma.$transaction(async (tx) => {
     await tx.policySetting.createMany({
@@ -108,7 +108,15 @@ try {
     if (user.person) await prisma.user.update({ where: { email: user.email }, data: { personId: ids.get(user.person)! } });
   }
 
-  console.log(`Added ${SAMPLE_FAMILY.length} invented people and these logins, all with the password "${PASSWORD}":`);
+  await addSampleMoney(app, (key) => ids.get(key)!, {
+    treasurer: actorFor('treasurer@example.com'),
+    committee: ['committee@example.com', 'committee2@example.com'].map((email) => ({
+      ...actorFor(email),
+      personId: ids.get(SAMPLE_USERS.find((user) => user.email === email)!.person!)!,
+    })),
+  });
+
+  console.log(`Added ${SAMPLE_FAMILY.length} invented people, two years of payments, and these logins, all with the password "${PASSWORD}":`);
   for (const user of SAMPLE_USERS) console.log(`  ${user.email.padEnd(24)} ${user.roles.join(', ')}`);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

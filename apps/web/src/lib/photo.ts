@@ -1,24 +1,37 @@
 import { t } from './text';
 
-/** Shrinks a photo on the phone before sending, so that it uploads quickly on a slow connection. */
-export async function shrinkPhoto(file: File): Promise<Blob> {
-  let bitmap: ImageBitmap;
+async function read(file: File): Promise<ImageBitmap> {
   try {
-    bitmap = await createImageBitmap(file);
+    return await createImageBitmap(file);
   } catch {
     throw new Error(t('That file could not be read as a photo.'));
   }
-  const side = Math.min(bitmap.width, bitmap.height);
-  const size = Math.min(side, 800);
+}
+
+function draw(bitmap: ImageBitmap, from: { x: number; y: number; width: number; height: number }, scale: number): Promise<Blob> {
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  // Keep the middle, which is where faces usually are.
-  canvas
-    .getContext('2d')!
-    .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  canvas.width = Math.round(from.width * scale);
+  canvas.height = Math.round(from.height * scale);
+  canvas.getContext('2d')!.drawImage(bitmap, from.x, from.y, from.width, from.height, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(t('That photo could not be prepared.')))), 'image/jpeg', 0.85),
   );
+}
+
+/** Shrinks a photo on the phone before sending, so that it uploads quickly on a slow connection. */
+export async function shrinkPhoto(file: File): Promise<Blob> {
+  const bitmap = await read(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  // Keep the middle, which is where faces usually are.
+  const middle = { x: (bitmap.width - side) / 2, y: (bitmap.height - side) / 2, width: side, height: side };
+  return draw(bitmap, middle, Math.min(1, 800 / side));
+}
+
+/** Shrinks a photo of a receipt, keeping all of it. A PDF is sent as it is. */
+export async function shrinkReceipt(file: File): Promise<Blob> {
+  if (file.type === 'application/pdf') return file;
+  const bitmap = await read(file);
+  const { width, height } = bitmap;
+  return draw(bitmap, { x: 0, y: 0, width, height }, Math.min(1, 1800 / Math.max(width, height)));
 }

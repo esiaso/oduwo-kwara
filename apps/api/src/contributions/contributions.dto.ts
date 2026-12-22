@@ -70,6 +70,8 @@ export class PaymentLineDto {
 }
 
 export class PaymentDto {
+  /** Chosen by the browser, so that sending the same payment twice records it once. */
+  @IsOptional() @IsUUID() id?: string;
   @IsCalendarDate({ notFuture: true }) paidOn: string;
   @IsAmount() amountCents: number;
   @IsIn(PAYMENT_METHODS, { message: 'Choose how it was paid' }) method: PaymentMethod;

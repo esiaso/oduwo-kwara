@@ -205,6 +205,12 @@ describe('payments', () => {
     await pay([['Uncle', 'general', 1000]], { method: 'CASH', reference: null }).expect(201);
   });
 
+  it('are recorded once when the same form is sent twice', async () => {
+    const send = () => pay([['Uncle', 'general', 1000]], { id: 'b7a3c0de-1111-4222-8333-444455556666', method: 'CASH', reference: null });
+    const [first, again] = [await send().expect(201), await send().expect(201)];
+    expect(again.body.id).toBe(first.body.id);
+  });
+
   it('are only for members, but anyone can pay', async () => {
     const refused = await pay([['Outsider', 'general', 1000]]).expect(409);
     expect(refused.body.message).toContain('not a registered member');

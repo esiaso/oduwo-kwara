@@ -66,6 +66,23 @@ export function ErrorNotice({ error }: { error: string | Error | null }) {
   );
 }
 
+/** Previous and next, shown only when a list has more than one page. */
+export function Pager({ of, onChange }: { of: { total: number; page: number; pageSize: number }; onChange: (page: string) => void }) {
+  const pages = Math.ceil(of.total / of.pageSize);
+  if (pages <= 1) return null;
+  return (
+    <div className="no-print mt-3 flex items-center justify-between gap-3">
+      <button type="button" className="btn btn-plain" disabled={of.page <= 1} onClick={() => onChange(String(of.page - 1))}>
+        {t('Previous')}
+      </button>
+      <span className="text-soft">{t('Page {page} of {pages}', { page: of.page, pages })}</span>
+      <button type="button" className="btn btn-plain" disabled={of.page >= pages} onClick={() => onChange(String(of.page + 1))}>
+        {t('Next')}
+      </button>
+    </div>
+  );
+}
+
 export function Loading() {
   return (
     <p role="status" className="py-10 text-center text-soft">
@@ -284,5 +301,21 @@ export function ActionForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** Label and value pairs. Empty values are left out. */
+export function Facts({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-2">
+      {rows
+        .filter(([, value]) => value !== null && value !== undefined && value !== '' && value !== false)
+        .map(([label, value], index) => (
+          <div key={index} className="contents">
+            <dt className="text-soft">{label}</dt>
+            <dd className="min-w-0 font-medium">{value}</dd>
+          </div>
+        ))}
+    </dl>
   );
 }

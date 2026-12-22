@@ -2,17 +2,17 @@
 
 import type { Page, PersonListItem, TreeData } from '@family/shared';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense } from 'react';
 import { useMe } from '@/components/me';
 import { PersonRow } from '@/components/person';
-import { Card, ErrorNotice, Loading, Notice, PageTitle, SelectField, TextField } from '@/components/ui';
+import { Card, ErrorNotice, Loading, Notice, Pager, PageTitle, SelectField, TextField } from '@/components/ui';
 import { query } from '@/lib/api';
 import { generationLabel } from '@/lib/labels';
 import { t } from '@/lib/text';
 import { useApi } from '@/lib/use-api';
+import { useFilters } from '@/lib/use-filters';
 
-const FILTERS = ['search', 'branch', 'generation', 'membership', 'life', 'show', 'page'] as const;
+const FILTERS = ['search', 'branch', 'generation', 'membership', 'life', 'show'] as const;
 
 const SHOW_NOTES: Record<string, string> = {
   NO_CONSENT: t('Living people with no consent on record. Open a person to add it.'),
@@ -21,26 +21,12 @@ const SHOW_NOTES: Record<string, string> = {
 };
 
 function PeopleList() {
-  const router = useRouter();
-  const params = useSearchParams();
   const { isClerk } = useMe();
-  const values = Object.fromEntries(FILTERS.map((key) => [key, params.get(key) ?? ''])) as Record<(typeof FILTERS)[number], string>;
-  const page = Number(values.page || 1);
+  const { values, page, change, search, setSearch } = useFilters('/people', FILTERS);
   const { data, error, loading } = useApi<Page<PersonListItem>>(`/people${query({ ...values, page })}`);
   const { data: tree } = useApi<TreeData>('/tree');
-  const [search, setSearch] = useState(values.search);
-
-  const change = (next: Partial<typeof values>) =>
-    router.replace(`/people${query({ ...values, page: '', ...next })}`, { scroll: 'page' in next });
-
-  useEffect(() => {
-    if (search === values.search) return;
-    const timer = setTimeout(() => change({ search }), 350);
-    return () => clearTimeout(timer);
-  });
 
   const filtering = [values.branch, values.generation, values.membership, values.life, values.show].filter(Boolean).length;
-  const pages = data ? Math.ceil(data.total / data.pageSize) : 1;
 
   return (
     <>
@@ -137,17 +123,7 @@ function PeopleList() {
                 </li>
               ))}
             </ul>
-            {pages > 1 && (
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <button type="button" className="btn btn-plain" disabled={page <= 1} onClick={() => change({ page: String(page - 1) })}>
-                  {t('Previous')}
-                </button>
-                <span className="text-soft">{t('Page {page} of {pages}', { page, pages })}</span>
-                <button type="button" className="btn btn-plain" disabled={page >= pages} onClick={() => change({ page: String(page + 1) })}>
-                  {t('Next')}
-                </button>
-              </div>
-            )}
+            <Pager of={data} onChange={(next) => change({ page: next })} />
           </Card>
         )}
       </div>

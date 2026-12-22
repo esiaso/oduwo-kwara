@@ -6,6 +6,7 @@ import { useMe } from '@/components/me';
 import { ActionForm, Card, Dialog, ErrorNotice, Loading, PageTitle, SelectField, TextField } from '@/components/ui';
 import { api } from '@/lib/api';
 import { showDate, todayIso } from '@/lib/labels';
+import { badAmount, parseMoney, showMoney } from '@/lib/money';
 import { t } from '@/lib/text';
 import { useAction, useApi } from '@/lib/use-api';
 
@@ -14,7 +15,7 @@ const monthDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long
 function display(definition: SettingDefinition, value: SettingValue): string {
   switch (definition.type) {
     case 'money':
-      return value === 0 ? t('Not set') : `KES ${(Number(value) / 100).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
+      return value === 0 ? t('Not set') : showMoney(Number(value));
     case 'date-in-year':
       return monthDay.format(new Date(`2001-${value}T00:00:00Z`));
     case 'choice':
@@ -84,10 +85,9 @@ function SettingDialog({ setting, onClose, onSaved }: { setting: SettingView; on
     if (type === 'integer') value = Number(text);
     if (type === 'date-in-year') value = text.slice(5);
     if (type === 'money') {
-      // Work on the digits themselves, so that cents are never rounded.
-      const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(text.replaceAll(',', '').trim());
-      if (!match) return setError(t('Enter an amount such as 2000 or 2000.50'));
-      value = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+      const amount = parseMoney(text);
+      if (amount === null) return setError(badAmount);
+      value = amount;
     }
     return run(async () => {
       await api(`/settings/${definition.key}`, 'PUT', { value, effectiveFrom: from });

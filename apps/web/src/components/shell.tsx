@@ -23,6 +23,8 @@ const MAIN: NavItem[] = [
 ];
 
 export const MORE: NavItem[] = [
+  { href: '/approvals', label: t('Approvals'), help: t('Expenses, transfers and corrections to decide on'), icon: 'M9 11.5 12 14l5-6M4 4h16v16H4z', roles: ['COMMITTEE'] },
+  { href: '/money', label: t('Money'), help: t('Contributions, receipts, expenses and appeals'), icon: 'M3 6h18v12H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 9v0m12 6v0', roles: ['ADMIN', 'TREASURER', 'COMMITTEE', 'AUDITOR', 'MEMBER'] },
   { href: '/review', label: t('Records to check'), help: t('Unusual dates and other questions'), icon: 'M4 12.5 9 18 20 6', roles: ['ADMIN', 'CLERK'] },
   { href: '/import', label: t('Import people'), help: t('Add many people from Excel or CSV'), icon: 'M12 3v12m0 0 5-5m-5 5-5-5M4 20h16', roles: ['ADMIN', 'CLERK'] },
   { href: '/users', label: t('Users and roles'), help: t('Who can sign in, and what they can do'), icon: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm-9 9c0-5 4-7 9-7s9 2 9 7', roles: ['ADMIN'] },

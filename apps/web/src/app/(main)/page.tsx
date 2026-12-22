@@ -8,7 +8,8 @@ import { t } from '@/lib/text';
 import { useApi } from '@/lib/use-api';
 
 export default function HomePage() {
-  const { me, isClerk } = useMe();
+  const { me, has, isClerk } = useMe();
+  const isTreasurer = has('TREASURER');
   const { data, error } = useApi<HomeSummary>('/home');
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading />;
@@ -23,7 +24,12 @@ export default function HomePage() {
               {t('Register a person')}
             </Link>
           )}
-          <Link href="/tree" className={`btn ${isClerk ? 'btn-plain' : 'btn-main'}`}>
+          {isTreasurer && (
+            <Link href="/money/payments/new" className="btn btn-main">
+              {t('Record a payment')}
+            </Link>
+          )}
+          <Link href="/tree" className={`btn ${isClerk || isTreasurer ? 'btn-plain' : 'btn-main'}`}>
             {t('Open the family tree')}
           </Link>
           {me.personId ? (
@@ -35,16 +41,21 @@ export default function HomePage() {
               {t('Find someone')}
             </Link>
           )}
+          {me.personId && has('MEMBER') && (
+            <Link href={`/money/statement/${me.personId}`} className="btn btn-plain">
+              {t('My contributions')}
+            </Link>
+          )}
         </div>
 
-        {isClerk && (
+        {has('ADMIN', 'CLERK', 'TREASURER', 'COMMITTEE') && (
           <Card title={t('Waiting for you')}>
             {data.tasks.length === 0 ? (
               <p className="text-soft">{t('Nothing needs your attention.')}</p>
             ) : (
               <ul className="divide-y divide-line">
                 {data.tasks.map((task) => (
-                  <li key={task.href}>
+                  <li key={task.label}>
                     <Link href={task.href} className="flex min-h-12 items-center justify-between gap-3 py-2 hover:text-brand">
                       <span>{task.label}</span>
                       <span className="min-w-9 rounded-md bg-warn-tint px-2 py-0.5 text-center font-bold text-warn">{task.count}</span>

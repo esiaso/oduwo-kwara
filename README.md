@@ -1,7 +1,7 @@
 # Family registry
 
-A private register of the family: people, marriages, membership and the family tree.
-Phase 1 of the Family Registry, Contributions and Welfare System.
+A private register of the family: people, marriages, membership, the family tree, contributions, appeals and expenses.
+Phases 1 and 2 of the Family Registry, Contributions and Welfare System.
 
 | Folder | What it is |
 |---|---|
@@ -26,13 +26,21 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 | `admin@example.com` | Administrator (asks you to set up an authenticator app) |
 | `clerk@example.com` | Clerk |
 | `treasurer@example.com` | Treasurer (also needs an authenticator app) |
-| `committee@example.com` | Committee and member |
+| `committee@example.com`, `committee2@…`, `committee3@…` | Committee and member. Spending needs two of them. |
 | `member@example.com` | Ordinary member, a married daughter with children |
 | `auditor@example.com` | Auditor |
 
 Every sample password is `sample-password`. **Never enter real people while these logins exist.**
 
 To stop: `docker compose down`. To also erase all the data: `docker compose down --volumes`.
+
+## Update from Phase 1
+
+1. Take a backup first if there is anything you want to keep: `scripts/backup.sh`
+2. `docker compose up --build -d`. The new tables are added to your existing database.
+3. The sample payments need an empty system. If you only have the sample family, start again with
+   `docker compose down --volumes`, then steps 3 and 4 above. **This erases everything in the system**,
+   and you set up the authenticator app again.
 
 ## Start with real records
 
@@ -43,6 +51,11 @@ Use a fresh, empty system: no sample family.
    `docker compose exec api node dist/cli/create-admin.js you@family.org "Your Name"`
 3. Open the link it prints, choose a password and set up your authenticator app.
 4. Under **Users and roles**, add the clerk. Under **Family settings**, enter the family's name and amounts.
+
+5. Add the treasurer and at least three committee members, and link each login to that person's own record.
+   Without the link, the system cannot tell who is related to whom and stops them from approving payments to relatives.
+6. As the treasurer, record what each fund holds now under **Money, Other income**, then open the year under
+   **Money, Contributions**. No one owes anything until a year is opened.
 
 If an administrator is locked out, the same command gives them a new link.
 
@@ -73,6 +86,14 @@ npm run dev:web         # in another
 `family_app` is the account the API uses. It cannot change or delete the activity log.
 
 API documentation: http://localhost:4000/api/docs
+
+## How money is kept correct
+
+- Amounts are whole cents. Fund balances are always the sum of the entries, never a typed number.
+- Payments, income and paid expenses cannot be edited or deleted. A mistake is cancelled by an opposite entry that a second person approves.
+- The database itself refuses a payment that is not fully shared out, an approval by the person who asked, spending
+  without enough approvals, and spending more than a fund holds.
+- The system records payments. It does not send or collect money.
 
 ## Tests
 

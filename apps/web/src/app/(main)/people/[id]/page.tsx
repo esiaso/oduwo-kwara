@@ -15,7 +15,7 @@ import {
   ReasonDialog,
   WithdrawConsentDialog,
 } from '@/components/profile-dialogs';
-import { Card, ErrorNotice, Loading, Notice } from '@/components/ui';
+import { Card, ErrorNotice, Facts, Loading, Notice } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   consentMethodLabels,
@@ -83,6 +83,11 @@ export default function ProfilePage() {
         {person.generation !== null && (
           <Link href={`/tree?focus=${id}`} className="btn btn-plain">
             {t('Show in tree')}
+          </Link>
+        )}
+        {person.canSeeStatement && (
+          <Link href={`/money/statement/${id}`} className="btn btn-plain">
+            {t('Contributions')}
           </Link>
         )}
         {canChange && (
@@ -368,21 +373,6 @@ export default function ProfilePage() {
         </ReasonDialog>
       )}
     </div>
-  );
-}
-
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
-  return (
-    <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-2">
-      {rows
-        .filter(([, value]) => value !== null && value !== undefined && value !== '')
-        .map(([label, value], index) => (
-          <div key={index} className="contents">
-            <dt className="text-soft">{label}</dt>
-            <dd className="min-w-0 font-medium">{value}</dd>
-          </div>
-        ))}
-    </dl>
   );
 }
 

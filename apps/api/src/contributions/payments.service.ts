@@ -39,6 +39,7 @@ export class PaymentsService {
    * M-Pesa import would call this too, with its own `source`.
    */
   async recordIn(tx: Tx, actor: Actor, dto: PaymentDto, source = 'MANUAL'): Promise<{ id: string }> {
+    if (dto.id && (await tx.payment.count({ where: { id: dto.id, recordedById: actor.userId } })) > 0) return { id: dto.id };
     const split = dto.lines.reduce((sum, line) => sum + line.amountCents, 0);
     if (split !== dto.amountCents) {
       throw new BadRequestException(`The parts add up to ${money(split)}, but ${money(dto.amountCents)} was paid`);
@@ -66,6 +67,7 @@ export class PaymentsService {
     const receiptNo = `R-${String(await nextNumber(tx, 'receipt_no')).padStart(5, '0')}`;
     const { id } = await tx.payment.create({
       data: {
+        ...(dto.id && { id: dto.id }),
         receiptNo,
         paidOn,
         amountCents: dto.amountCents,

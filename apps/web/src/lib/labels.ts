@@ -1,11 +1,18 @@
 import type {
+  AppealKind,
   ConsentMethod,
+  ContributionFrequency,
+  ContributionState,
   DatePrecision,
+  ExemptionReason,
+  ExpenseStatus,
   FlagKind,
+  IncomeKind,
   MarriageStatus,
   MarriageType,
   MembershipStatus,
   ParentKind,
+  PaymentMethod,
   PersonBrief,
   Role,
 } from '@family/shared';
@@ -113,3 +120,48 @@ export function showTime(iso: string): string {
 export function todayIso(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date());
 }
+
+export const paymentMethodLabels: Record<PaymentMethod, string> = {
+  MPESA: t('M-Pesa'),
+  BANK: t('Bank'),
+  CASH: t('Cash'),
+};
+
+export const frequencyLabels: Record<ContributionFrequency, string> = {
+  MONTHLY: t('every month'),
+  QUARTERLY: t('every three months'),
+  YEARLY: t('every year'),
+};
+
+export const contributionStateLabels: Record<ContributionState, string> = {
+  PAID: t('Paid'),
+  PART: t('Part paid'),
+  UNPAID: t('Not paid'),
+  EXEMPT: t('Exempt'),
+};
+
+export const exemptionLabels: Record<ExemptionReason, string> = {
+  IN_SCHOOL: t('In school'),
+  HARDSHIP: t('Hardship'),
+  OTHER: t('Another reason'),
+};
+
+export const incomeLabels: Record<IncomeKind, string> = {
+  OPENING_BALANCE: t('Opening balance'),
+  INTEREST: t('Bank interest'),
+  OTHER: t('Other income'),
+};
+
+export const appealLabels: Record<AppealKind, string> = {
+  MEDICAL: t('Medical'),
+  FUNERAL: t('Funeral'),
+  OTHER: t('Other need'),
+};
+
+export const requestStatusLabels: Record<ExpenseStatus, string> = {
+  DRAFT: t('Draft'),
+  SUBMITTED: t('Waiting for approval'),
+  APPROVED: t('Approved'),
+  REJECTED: t('Rejected'),
+  PAID: t('Paid'),
+};
