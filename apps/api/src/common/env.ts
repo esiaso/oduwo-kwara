@@ -1,3 +1,8 @@
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PROJECT_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+
 function required(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Set ${name} in the .env file (see .env.example)`);
@@ -17,7 +22,8 @@ export function loadEnv() {
     secureCookies: webOrigin.startsWith('https://'),
     port: Number(process.env.API_PORT ?? 4000),
     host: process.env.API_HOST ?? '127.0.0.1',
-    storageDir: process.env.STORAGE_DIR ?? './data/files',
+    // Always the same folder, wherever the API is started from. The backup script looks there too.
+    storageDir: resolve(PROJECT_ROOT, process.env.STORAGE_DIR ?? 'data/files'),
   };
 }
 

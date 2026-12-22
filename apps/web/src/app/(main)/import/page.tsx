@@ -35,7 +35,7 @@ export default function ImportPage() {
       <div className="space-y-4">
         {done !== null && (
           <Notice tone="good">
-            {t('{n} people were added.', { n: done })}{' '}
+            {t('Added to the family: {n}.', { n: done })}{' '}
             <Link href="/people" className="link">
               {t('See the list')}
             </Link>
@@ -75,9 +75,9 @@ export default function ImportPage() {
         {batch && (
           <Card title={batch.fileName}>
             <p className="mb-3 flex flex-wrap gap-2">
-              <Badge>{t('{n} people', { n: batch.rowCount })}</Badge>
-              <Badge tone={batch.errorCount ? 'bad' : 'good'}>{t('{n} rows to fix', { n: batch.errorCount })}</Badge>
-              <Badge tone={batch.warningCount ? 'warn' : 'good'}>{t('{n} rows to check', { n: batch.warningCount })}</Badge>
+              <Badge>{t('People: {n}', { n: batch.rowCount })}</Badge>
+              <Badge tone={batch.errorCount ? 'bad' : 'good'}>{t('To fix: {n}', { n: batch.errorCount })}</Badge>
+              <Badge tone={batch.warningCount ? 'warn' : 'good'}>{t('To check: {n}', { n: batch.warningCount })}</Badge>
             </p>
             <p className="mb-4">
               {batch.errorCount > 0
@@ -87,7 +87,7 @@ export default function ImportPage() {
             <div className="mb-4 flex flex-wrap gap-2">
               {batch.errorCount === 0 && (
                 <button type="button" className="btn btn-main" disabled={busy} onClick={() => finish('commit')}>
-                  {busy ? t('Please wait…') : t('Import {n} people', { n: batch.rowCount })}
+                  {busy ? t('Please wait…') : t('Import everyone')}
                 </button>
               )}
               {problems.length > 0 && (
