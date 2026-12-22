@@ -195,6 +195,9 @@ model Membership {
   allocations PaymentAllocation[]
   appeals     Appeal[]
 
+  schoolRecords SchoolRecord[]
+  bursaries     BursaryApplication[]
+
   @@map("memberships")
 }
 
@@ -344,17 +347,23 @@ model User {
   settings         PolicySetting[]
   files            StoredFile[]
 
-  exemptionsGranted  Exemption[]        @relation("exemptionCreatedBy")
-  exemptionsEnded    Exemption[]        @relation("exemptionRevokedBy")
-  yearsOpened        ContributionRule[]
-  paymentsRecorded   Payment[]
-  incomeRecorded     OtherIncome[]
-  appealsCreated     Appeal[]
-  expensesRequested  Expense[]          @relation("expenseRequestedBy")
-  expensesPaid       Expense[]          @relation("expensePaidBy")
-  transfersRequested FundTransfer[]
-  reversalsRequested Reversal[]
-  approvals          Approval[]
+  schoolRecords       SchoolRecord[]
+  bursaryApplications BursaryApplication[]  @relation("bursaryCreatedBy")
+  bursaryScores       BursaryScore[]
+  disbursements       BursaryDisbursement[]
+  bursariesConfirmed  BursaryApplication[]  @relation("bursaryConfirmedBy")
+  notices             Notice[]
+  exemptionsGranted   Exemption[]           @relation("exemptionCreatedBy")
+  exemptionsEnded     Exemption[]           @relation("exemptionRevokedBy")
+  yearsOpened         ContributionRule[]
+  paymentsRecorded    Payment[]
+  incomeRecorded      OtherIncome[]
+  appealsCreated      Appeal[]
+  expensesRequested   Expense[]             @relation("expenseRequestedBy")
+  expensesPaid        Expense[]             @relation("expensePaidBy")
+  transfersRequested  FundTransfer[]
+  reversalsRequested  Reversal[]
+  approvals           Approval[]
 
   @@map("users")
 }
@@ -423,7 +432,11 @@ model StoredFile {
   uploadedBy User?   @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
   person     Person?
 
-  expense Expense?
+  expense       Expense?
+  schoolReport  SchoolRecord?
+  bursaryFees   BursaryApplication?  @relation("feeStructure")
+  bursaryReport BursaryApplication?  @relation("reportCard")
+  proof         BursaryDisbursement?
 
   @@map("files")
 }
@@ -507,6 +520,7 @@ enum RequestStatus {
 enum Decision {
   APPROVE
   REJECT
+  DEFER
 }
 
 enum LedgerKind {
@@ -515,6 +529,37 @@ enum LedgerKind {
   EXPENSE
   TRANSFER
   REVERSAL
+  BURSARY
+}
+
+enum SchoolState {
+  IN_SCHOOL
+  OUT_OF_SCHOOL
+  COMPLETED
+}
+
+enum BursaryStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  DEFERRED
+  DISBURSED
+  CONFIRMED
+  CANCELLED
+}
+
+enum ScoringMeasure {
+  MANUAL
+  ORPHAN
+  FEE_BALANCE
+  PREVIOUS_SUPPORT
+}
+
+enum PayeeKind {
+  SCHOOL
+  FAMILY
 }
 
 model Fund {
@@ -772,76 +817,271 @@ model FundTransfer {
 
 /// Undoes one posted payment, income entry or paid expense with opposite entries.
 model Reversal {
-  id            String        @id @default(uuid(7)) @db.Uuid
-  refNo         String        @unique @map("ref_no")
-  paymentId     String?       @map("payment_id") @db.Uuid
-  incomeId      String?       @map("income_id") @db.Uuid
-  expenseId     String?       @map("expense_id") @db.Uuid
-  reason        String
-  status        RequestStatus @default(SUBMITTED)
-  requestedById String        @map("requested_by_id") @db.Uuid
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  id             String        @id @default(uuid(7)) @db.Uuid
+  refNo          String        @unique @map("ref_no")
+  paymentId      String?       @map("payment_id") @db.Uuid
+  incomeId       String?       @map("income_id") @db.Uuid
+  expenseId      String?       @map("expense_id") @db.Uuid
+  disbursementId String?       @map("disbursement_id") @db.Uuid
+  reason         String
+  status         RequestStatus @default(SUBMITTED)
+  requestedById  String        @map("requested_by_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
 
-  payment     Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  income      OtherIncome?  @relation(fields: [incomeId], references: [id], onDelete: Restrict)
-  expense     Expense?      @relation(fields: [expenseId], references: [id], onDelete: Restrict)
-  requestedBy User          @relation(fields: [requestedById], references: [id], onDelete: Restrict)
-  approvals   Approval[]
-  ledger      LedgerEntry[]
+  payment      Payment?             @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  income       OtherIncome?         @relation(fields: [incomeId], references: [id], onDelete: Restrict)
+  expense      Expense?             @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  disbursement BursaryDisbursement? @relation(fields: [disbursementId], references: [id], onDelete: Restrict)
+  requestedBy  User                 @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  approvals    Approval[]
+  ledger       LedgerEntry[]
 
   @@map("reversals")
 }
 
 /// Insert only. One decision per person on each round of a request.
 model Approval {
-  id         String   @id @default(uuid(7)) @db.Uuid
-  expenseId  String?  @map("expense_id") @db.Uuid
-  transferId String?  @map("transfer_id") @db.Uuid
-  reversalId String?  @map("reversal_id") @db.Uuid
-  round      Int      @default(1)
-  userId     String   @map("user_id") @db.Uuid
-  decision   Decision
-  comment    String?
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id          String   @id @default(uuid(7)) @db.Uuid
+  expenseId   String?  @map("expense_id") @db.Uuid
+  transferId  String?  @map("transfer_id") @db.Uuid
+  reversalId  String?  @map("reversal_id") @db.Uuid
+  bursaryId   String?  @map("bursary_id") @db.Uuid
+  round       Int      @default(1)
+  userId      String   @map("user_id") @db.Uuid
+  decision    Decision
+  /// For a bursary: the amount this person agreed to
+  amountCents BigInt?  @map("amount_cents")
+  comment     String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  expense  Expense?      @relation(fields: [expenseId], references: [id], onDelete: Restrict)
-  transfer FundTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
-  reversal Reversal?     @relation(fields: [reversalId], references: [id], onDelete: Restrict)
-  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  expense  Expense?            @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  transfer FundTransfer?       @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  reversal Reversal?           @relation(fields: [reversalId], references: [id], onDelete: Restrict)
+  bursary  BursaryApplication? @relation(fields: [bursaryId], references: [id], onDelete: Restrict)
+  user     User                @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@unique([expenseId, round, userId])
   @@unique([transferId, round, userId])
   @@unique([reversalId, round, userId])
+  @@unique([bursaryId, round, userId])
   @@map("approvals")
 }
 
 /// Insert only. A fund's balance is the sum of its entries.
 model LedgerEntry {
-  id          String     @id @default(uuid(7)) @db.Uuid
-  fundId      String     @map("fund_id") @db.Uuid
-  entryOn     DateTime   @map("entry_on") @db.Date
-  kind        LedgerKind
+  id             String     @id @default(uuid(7)) @db.Uuid
+  fundId         String     @map("fund_id") @db.Uuid
+  entryOn        DateTime   @map("entry_on") @db.Date
+  kind           LedgerKind
   /// Positive for money in, negative for money out
-  amountCents BigInt     @map("amount_cents")
-  paymentId   String?    @map("payment_id") @db.Uuid
-  incomeId    String?    @map("income_id") @db.Uuid
-  expenseId   String?    @map("expense_id") @db.Uuid
-  transferId  String?    @map("transfer_id") @db.Uuid
-  reversalId  String?    @map("reversal_id") @db.Uuid
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  amountCents    BigInt     @map("amount_cents")
+  paymentId      String?    @map("payment_id") @db.Uuid
+  incomeId       String?    @map("income_id") @db.Uuid
+  expenseId      String?    @map("expense_id") @db.Uuid
+  transferId     String?    @map("transfer_id") @db.Uuid
+  reversalId     String?    @map("reversal_id") @db.Uuid
+  disbursementId String?    @map("disbursement_id") @db.Uuid
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz
 
-  fund     Fund          @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  payment  Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  income   OtherIncome?  @relation(fields: [incomeId], references: [id], onDelete: Restrict)
-  expense  Expense?      @relation(fields: [expenseId], references: [id], onDelete: Restrict)
-  transfer FundTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
-  reversal Reversal?     @relation(fields: [reversalId], references: [id], onDelete: Restrict)
+  fund         Fund                 @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  payment      Payment?             @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  income       OtherIncome?         @relation(fields: [incomeId], references: [id], onDelete: Restrict)
+  expense      Expense?             @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  transfer     FundTransfer?        @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  reversal     Reversal?            @relation(fields: [reversalId], references: [id], onDelete: Restrict)
+  disbursement BursaryDisbursement? @relation(fields: [disbursementId], references: [id], onDelete: Restrict)
 
   @@unique([fundId, paymentId])
   @@unique([fundId, incomeId])
   @@unique([fundId, expenseId])
   @@unique([fundId, transferId])
   @@unique([fundId, reversalId])
+  @@unique([fundId, disbursementId])
   @@index([fundId, entryOn])
   @@map("ledger_entries")
+}
+
+/// Pre-primary to university. Administrators and clerks can edit the list.
+model EducationLevel {
+  id       String  @id @default(uuid(7)) @db.Uuid
+  name     String  @unique
+  position Int
+  isActive Boolean @default(true) @map("is_active")
+
+  records SchoolRecord[]
+
+  @@map("education_levels")
+}
+
+model School {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  name           String  @unique
+  place          String?
+  /// Paybill or bank account, for paying bursaries straight to the school
+  paymentDetails String? @map("payment_details")
+  isActive       Boolean @default(true) @map("is_active")
+
+  records   SchoolRecord[]
+  bursaries BursaryApplication[]
+
+  @@map("schools")
+}
+
+/// One year of one member's schooling. The year is the one the academic year starts in.
+model SchoolRecord {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  membershipId     String      @map("membership_id") @db.Uuid
+  year             Int
+  state            SchoolState
+  schoolId         String?     @map("school_id") @db.Uuid
+  levelId          String?     @map("level_id") @db.Uuid
+  className        String?     @map("class_name")
+  admissionNo      String?     @map("admission_no")
+  isBoarding       Boolean     @default(false) @map("is_boarding")
+  feesCents        BigInt?     @map("fees_cents")
+  feeBalanceCents  BigInt?     @map("fee_balance_cents")
+  performanceNote  String?     @map("performance_note")
+  reportCardFileId String?     @unique @map("report_card_file_id") @db.Uuid
+  needsSupport     Boolean     @default(false) @map("needs_support")
+  supportReason    String?     @map("support_reason")
+  supportCents     BigInt?     @map("support_cents")
+  /// Why they are out of school, or what they completed
+  outcomeNote      String?     @map("outcome_note")
+  updatedById      String      @map("updated_by_id") @db.Uuid
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  membership Membership      @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  school     School?         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  level      EducationLevel? @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  reportCard StoredFile?     @relation(fields: [reportCardFileId], references: [id], onDelete: Restrict)
+  updatedBy  User            @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([membershipId, year])
+  @@index([year])
+  @@map("school_records")
+}
+
+model BursaryApplication {
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  refNo              String        @unique @map("ref_no")
+  membershipId       String        @map("membership_id") @db.Uuid
+  year               Int
+  /// Set on an appeal. Unique, so there is only ever one.
+  appealOfId         String?       @unique @map("appeal_of_id") @db.Uuid
+  schoolId           String        @map("school_id") @db.Uuid
+  className          String        @map("class_name")
+  feeBalanceCents    BigInt        @map("fee_balance_cents")
+  requestedCents     BigInt        @map("requested_cents")
+  reason             String
+  household          String
+  otherSupport       String?       @map("other_support")
+  feeStructureFileId String?       @unique @map("fee_structure_file_id") @db.Uuid
+  reportCardFileId   String?       @unique @map("report_card_file_id") @db.Uuid
+  status             BursaryStatus @default(DRAFT)
+  /// Goes up when it is changed after submission, or when another amount is proposed. Older approvals no longer count.
+  round              Int           @default(1)
+  approvalsNeeded    Int           @default(0) @map("approvals_needed")
+  /// Proposed by the first approval, and final once enough people agree to it
+  awardCents         BigInt?       @map("award_cents")
+  submittedAt        DateTime?     @map("submitted_at") @db.Timestamptz
+  /// The rest of the award will not be paid
+  releasedAt         DateTime?     @map("released_at") @db.Timestamptz
+  releaseReason      String?       @map("release_reason")
+  confirmedAt        DateTime?     @map("confirmed_at") @db.Timestamptz
+  confirmedById      String?       @map("confirmed_by_id") @db.Uuid
+  createdById        String        @map("created_by_id") @db.Uuid
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  membership    Membership            @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  appealOf      BursaryApplication?   @relation("appeal", fields: [appealOfId], references: [id], onDelete: Restrict)
+  appeal        BursaryApplication?   @relation("appeal")
+  school        School                @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  feeStructure  StoredFile?           @relation("feeStructure", fields: [feeStructureFileId], references: [id], onDelete: Restrict)
+  reportCard    StoredFile?           @relation("reportCard", fields: [reportCardFileId], references: [id], onDelete: Restrict)
+  createdBy     User                  @relation("bursaryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  confirmedBy   User?                 @relation("bursaryConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict)
+  scores        BursaryScore[]
+  approvals     Approval[]
+  disbursements BursaryDisbursement[]
+
+  @@index([status])
+  @@index([membershipId])
+  @@map("bursary_applications")
+}
+
+model ScoringCriterion {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  name      String         @unique
+  guidance  String
+  maxPoints Int            @map("max_points")
+  /// What the system can work out itself and suggest
+  measure   ScoringMeasure @default(MANUAL)
+  position  Int
+  isActive  Boolean        @default(true) @map("is_active")
+
+  scores BursaryScore[]
+
+  @@map("scoring_criteria")
+}
+
+/// Advice for the committee. It never decides anything.
+model BursaryScore {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  criterionId   String   @map("criterion_id") @db.Uuid
+  points        Int
+  scoredById    String   @map("scored_by_id") @db.Uuid
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  application BursaryApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  criterion   ScoringCriterion   @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+  scoredBy    User               @relation(fields: [scoredById], references: [id], onDelete: Restrict)
+
+  @@unique([applicationId, criterionId])
+  @@map("bursary_scores")
+}
+
+/// One instalment paid. Only reversedAt ever changes.
+model BursaryDisbursement {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  refNo         String        @unique @map("ref_no")
+  applicationId String        @map("application_id") @db.Uuid
+  amountCents   BigInt        @map("amount_cents")
+  paidOn        DateTime      @map("paid_on") @db.Date
+  method        PaymentMethod
+  reference     String?
+  payeeKind     PayeeKind     @map("payee_kind")
+  payeeName     String        @map("payee_name")
+  /// Why it did not go straight to the school
+  payeeReason   String?       @map("payee_reason")
+  proofFileId   String        @unique @map("proof_file_id") @db.Uuid
+  paidById      String        @map("paid_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  reversedAt    DateTime?     @map("reversed_at") @db.Timestamptz
+
+  application BursaryApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  proof       StoredFile         @relation(fields: [proofFileId], references: [id], onDelete: Restrict)
+  paidBy      User               @relation(fields: [paidById], references: [id], onDelete: Restrict)
+  ledger      LedgerEntry[]
+  reversals   Reversal[]
+
+  @@index([applicationId])
+  @@map("bursary_disbursements")
+}
+
+/// A short message shown inside the system. Phase 4 can also send these by SMS or email.
+model Notice {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  text      String
+  href      String?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@map("notices")
 }

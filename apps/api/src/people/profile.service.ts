@@ -35,6 +35,7 @@ export class ProfileService {
       access: full ? 'full' : 'limited',
       canSeeStatement:
         family.get(id).membership !== null && (hasRole(actor, ...PAYMENT_VIEWERS) || family.isOwnOrMinorChild(actor, id)),
+      canSeeSchool: family.get(id).membership !== null && full,
       canEdit: clerk,
       age: showLife && (full || person.isDeceased) ? ageOf(person) : null,
       ageIsApproximate: person.birthPrecision !== 'EXACT',

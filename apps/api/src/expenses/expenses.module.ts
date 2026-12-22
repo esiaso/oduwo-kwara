@@ -1,6 +1,5 @@
 import { REQUEST_KINDS, type RequestKind } from '@family/shared';
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -17,11 +16,11 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { type Actor, FINANCE_VIEWERS } from '../common/actor.js';
 import { CurrentActor, Roles } from '../common/decorators.js';
+import { documentUpload, requireUpload, sendDocument } from '../files/send.js';
 import { PeopleModule } from '../people/people.module.js';
 import { BudgetsService } from './budgets.service.js';
 import {
@@ -92,24 +91,18 @@ export class ExpensesController {
   @Roles('TREASURER')
   @HttpCode(204)
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('receipt', { limits: { fileSize: 8 * 1024 * 1024, files: 1 } }))
+  @UseInterceptors(documentUpload('receipt'))
   async attach(
     @CurrentActor() actor: Actor,
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFile() receipt?: Express.Multer.File,
   ) {
-    if (!receipt) throw new BadRequestException('Choose a photo or PDF of the receipt');
-    await this.expenses.attachReceipt(actor, id, receipt.buffer);
+    await this.expenses.attachReceipt(actor, id, requireUpload(receipt, 'receipt'));
   }
 
   @Get(':id/receipt')
   async receipt(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
-    const { mimeType, stream } = await this.expenses.receipt(id);
-    res.setHeader('Content-Type', mimeType);
-    res.setHeader('Cache-Control', 'private, no-store');
-    // A PDF from outside is downloaded, never opened inside this site.
-    if (mimeType === 'application/pdf') res.setHeader('Content-Disposition', 'attachment; filename="receipt.pdf"');
-    stream.on('error', () => res.headersSent || res.status(404).end()).pipe(res);
+    sendDocument(res, await this.expenses.receipt(id), 'receipt');
   }
 }
 

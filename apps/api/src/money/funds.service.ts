@@ -6,7 +6,7 @@ import type { Fund, Prisma } from '../generated/prisma/client.js';
 
 type Source = Pick<
   Prisma.LedgerEntryUncheckedCreateInput,
-  'paymentId' | 'incomeId' | 'expenseId' | 'transferId' | 'reversalId'
+  'paymentId' | 'incomeId' | 'expenseId' | 'transferId' | 'reversalId' | 'disbursementId'
 >;
 
 export function fundView(fund: Fund): FundView {
@@ -35,14 +35,12 @@ export class FundsService {
     const [funds, held, promised] = await Promise.all([
       db.fund.findMany({ include: { appeal: true }, orderBy: [{ kind: 'asc' }, { createdAt: 'desc' }] }),
       db.ledgerEntry.groupBy({ by: ['fundId'], _sum: { amountCents: true } }),
-      db.expense.groupBy({ by: ['fundId'], where: { status: 'APPROVED' }, _sum: { amountCents: true } }),
+      this.committed(db),
     ]);
-    const sums = (rows: typeof held | typeof promised) =>
-      new Map(rows.map((row) => [row.fundId, cents(row._sum.amountCents)]));
-    const [balance, committed] = [sums(held), sums(promised)];
+    const balance = new Map(held.map((row) => [row.fundId, cents(row._sum.amountCents)]));
     return funds.map((fund) => {
       const balanceCents = balance.get(fund.id) ?? 0;
-      const committedCents = committed.get(fund.id) ?? 0;
+      const committedCents = promised.get(fund.id) ?? 0;
       return {
         ...fundView(fund),
         balanceCents,
@@ -68,11 +66,27 @@ export class FundsService {
   async shortfall(db: Tx, fund: Fund, amountCents: number, alreadyCommittedCents = 0): Promise<string | null> {
     const [held, promised] = await Promise.all([
       db.ledgerEntry.aggregate({ where: { fundId: fund.id }, _sum: { amountCents: true } }),
-      db.expense.aggregate({ where: { fundId: fund.id, status: 'APPROVED' }, _sum: { amountCents: true } }),
+      this.committed(db),
     ]);
-    const available = cents(held._sum.amountCents) - cents(promised._sum.amountCents) + alreadyCommittedCents;
+    const available = cents(held._sum.amountCents) - (promised.get(fund.id) ?? 0) + alreadyCommittedCents;
     if (amountCents <= available) return null;
     return `The ${fund.name} has ${money(available)} available, which is not enough for ${money(amountCents)}`;
+  }
+
+  /** Agreed but not yet paid, for each fund: approved expenses, and what is left of approved bursaries. */
+  private async committed(db: Tx): Promise<Map<string, number>> {
+    const [expenses, awards, paid, education] = await Promise.all([
+      db.expense.groupBy({ by: ['fundId'], where: { status: 'APPROVED' }, _sum: { amountCents: true } }),
+      db.bursaryApplication.aggregate({ where: { status: 'APPROVED' }, _sum: { awardCents: true } }),
+      db.bursaryDisbursement.aggregate({
+        where: { reversedAt: null, application: { status: 'APPROVED' } },
+        _sum: { amountCents: true },
+      }),
+      this.byKind('EDUCATION', db),
+    ]);
+    const totals = new Map(expenses.map((row) => [row.fundId, cents(row._sum.amountCents)]));
+    const bursaries = cents(awards._sum.awardCents) - cents(paid._sum.amountCents);
+    return totals.set(education.id, (totals.get(education.id) ?? 0) + bursaries);
   }
 
   /** Adds one movement of money. Entries are never changed afterwards. */
@@ -93,7 +107,14 @@ export class FundsService {
         orderBy: [{ entryOn: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { payment: true, income: true, expense: true, transfer: true, reversal: true },
+        include: {
+          payment: true,
+          income: true,
+          expense: true,
+          transfer: true,
+          reversal: true,
+          disbursement: { include: { application: true } },
+        },
       }),
     ]);
     return {
@@ -102,7 +123,7 @@ export class FundsService {
       page,
       pageSize,
       items: entries.map((entry) => {
-        const { payment, income, expense, transfer, reversal } = entry;
+        const { payment, income, expense, transfer, disbursement, reversal } = entry;
         const [description, href] = payment
           ? [`Contribution, receipt ${payment.receiptNo}`, `/money/payments/${payment.id}`]
           : income
@@ -111,7 +132,9 @@ export class FundsService {
               ? [`${expense.refNo}: ${expense.description}`, `/money/expenses/${expense.id}`]
               : transfer
                 ? [`${transfer.refNo}: ${transfer.reason}`, '/money/transfers']
-                : [`${reversal!.refNo}: ${reversal!.reason}`, '/money/transfers'];
+                : disbursement
+                  ? [`${disbursement.refNo}: bursary ${disbursement.application.refNo}`, `/bursaries/${disbursement.applicationId}`]
+                  : [`${reversal!.refNo}: ${reversal!.reason}`, '/money/transfers'];
         return {
           id: entry.id,
           on: formatDate(entry.entryOn),

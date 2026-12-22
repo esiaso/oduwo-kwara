@@ -53,6 +53,7 @@ export class ReversalDto {
   @IsOptional() @IsUUID() paymentId?: string;
   @IsOptional() @IsUUID() incomeId?: string;
   @IsOptional() @IsUUID() expenseId?: string;
+  @IsOptional() @IsUUID() disbursementId?: string;
   @Trim() @IsString() @IsNotEmpty({ message: 'Give a reason' }) @MaxLength(500) reason: string;
 }
 

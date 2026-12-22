@@ -29,6 +29,11 @@ const SENSITIVE = new Set([
   'tribute',
   'exemptionReason',
   'exemptionNote',
+  'supportReason',
+  'performanceNote',
+  'outcomeNote',
+  'household',
+  'otherSupport',
 ]);
 
 @Injectable()

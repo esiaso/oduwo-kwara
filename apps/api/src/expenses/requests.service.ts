@@ -5,7 +5,7 @@ import { type Actor, hasRole } from '../common/actor.js';
 import { today } from '../common/dates.js';
 import { nextNumber, PrismaService, type Tx } from '../common/prisma.service.js';
 import { FamilyService, type FamilySnapshot } from '../family/family.service.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import type { Fund, Prisma } from '../generated/prisma/client.js';
 import { cents, FundsService, fundView, money } from '../money/funds.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { DecisionDto, ReversalDto, TransferDto } from './expenses.dto.js';
@@ -20,6 +20,7 @@ const reversalInclude = {
   payment: { include: { allocations: { include: { fund: true, membership: true } } } },
   income: { include: { fund: true } },
   expense: { include: { fund: true } },
+  disbursement: { include: { application: { include: { membership: { include: { person: true } } } } } },
 } satisfies Prisma.ReversalInclude;
 
 type FundWithAppeal = Prisma.FundGetPayload<typeof fund>;
@@ -74,12 +75,13 @@ export class RequestsService {
   /** Everything waiting for the committee, oldest first. */
   async waiting(actor: Actor): Promise<RequestView[]> {
     const where = { status: 'SUBMITTED' as const };
-    const [expenses, transfers, reversals] = await Promise.all([
+    const [expenses, transfers, reversals, education] = await Promise.all([
       this.prisma.expense.findMany({ where, include: expenseInclude }),
       this.prisma.fundTransfer.findMany({ where, include: transferInclude }),
       this.prisma.reversal.findMany({ where, include: reversalInclude }),
+      this.funds.byKind('EDUCATION'),
     ]);
-    const requests = [...expenses.map(fromExpense), ...transfers.map(fromTransfer), ...reversals.map(fromReversal)];
+    const requests = [...expenses.map(fromExpense), ...transfers.map(fromTransfer), ...reversals.map((row) => fromReversal(row, education))];
     return this.present(
       actor,
       requests.sort((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime()),
@@ -89,11 +91,12 @@ export class RequestsService {
   /** Transfers and reversals, newest first. */
   async moves(actor: Actor): Promise<RequestView[]> {
     const latest = { orderBy: { createdAt: 'desc' as const }, take: 100 };
-    const [transfers, reversals] = await Promise.all([
+    const [transfers, reversals, education] = await Promise.all([
       this.prisma.fundTransfer.findMany({ ...latest, include: transferInclude }),
       this.prisma.reversal.findMany({ ...latest, include: reversalInclude }),
+      this.funds.byKind('EDUCATION'),
     ]);
-    const requests = [...transfers.map(fromTransfer), ...reversals.map(fromReversal)];
+    const requests = [...transfers.map(fromTransfer), ...reversals.map((row) => fromReversal(row, education))];
     return this.present(
       actor,
       requests.sort((a, b) => b.requestedAt.getTime() - a.requestedAt.getTime()),
@@ -140,7 +143,9 @@ export class RequestsService {
         ? await tx.payment.findUniqueOrThrow({ where: { id: dto.paymentId } })
         : dto.incomeId
           ? await tx.otherIncome.findUniqueOrThrow({ where: { id: dto.incomeId } })
-          : await tx.expense.findUniqueOrThrow({ where: { id: dto.expenseId } });
+          : dto.disbursementId
+            ? await tx.bursaryDisbursement.findUniqueOrThrow({ where: { id: dto.disbursementId } })
+            : await tx.expense.findUniqueOrThrow({ where: { id: dto.expenseId } });
       if ('status' in record && record.status !== 'PAID') {
         throw new ConflictException('This expense has not been paid, so there is nothing to reverse');
       }
@@ -168,6 +173,7 @@ export class RequestsService {
 
   async decide(actor: Actor, kind: RequestKind, id: string, dto: DecisionDto): Promise<void> {
     if (!hasRole(actor, 'COMMITTEE')) throw new ForbiddenException('Only committee members can decide on this');
+    if (dto.decision === 'DEFER') throw new BadRequestException('Only a bursary can be put off');
     if (dto.decision === 'REJECT' && !dto.comment) throw new BadRequestException('Give a reason for rejecting it');
     await this.prisma.$transaction(async (tx) => {
       const request = await this.lock(tx, kind, id);
@@ -211,7 +217,8 @@ export class RequestsService {
     }
     if (kind === 'reversal') {
       await tx.$queryRaw`SELECT 1 FROM reversals WHERE id = ${id}::uuid FOR UPDATE`;
-      return fromReversal(await tx.reversal.findUniqueOrThrow({ where: { id }, include: reversalInclude }));
+      const row = await tx.reversal.findUniqueOrThrow({ where: { id }, include: reversalInclude });
+      return fromReversal(row, await this.funds.byKind('EDUCATION', tx));
     }
     throw new NotFoundException('There is no such request');
   }
@@ -231,8 +238,9 @@ export class RequestsService {
 
   /** Posts the opposite of every ledger entry the original made, and marks it as reversed. */
   private async postReversal(tx: Tx, id: string) {
-    const { paymentId, incomeId, expenseId } = await tx.reversal.findUniqueOrThrow({ where: { id } });
-    const source = paymentId ? { paymentId } : incomeId ? { incomeId } : { expenseId };
+    const reversal = await tx.reversal.findUniqueOrThrow({ where: { id } });
+    const { paymentId, incomeId, expenseId, disbursementId } = reversal;
+    const source = paymentId ? { paymentId } : incomeId ? { incomeId } : expenseId ? { expenseId } : { disbursementId };
     for (const entry of await tx.ledgerEntry.findMany({ where: source })) {
       await this.funds.post(tx, entry.fundId, today(), 'REVERSAL', -cents(entry.amountCents), { reversalId: id });
     }
@@ -240,6 +248,14 @@ export class RequestsService {
     if (paymentId) await tx.payment.update({ where: { id: paymentId }, data });
     if (incomeId) await tx.otherIncome.update({ where: { id: incomeId }, data });
     if (expenseId) await tx.expense.update({ where: { id: expenseId }, data });
+    if (disbursementId) {
+      const { applicationId } = await tx.bursaryDisbursement.update({ where: { id: disbursementId }, data });
+      // The award stands, so it is waiting to be paid again.
+      await tx.bursaryApplication.update({
+        where: { id: applicationId },
+        data: { status: 'APPROVED', confirmedAt: null, confirmedById: null, releasedAt: null, releaseReason: null },
+      });
+    }
   }
 
   private async present(actor: Actor, requests: MoneyRequest[]): Promise<RequestView[]> {
@@ -375,8 +391,8 @@ function fromTransfer(row: TransferRow): MoneyRequest {
   };
 }
 
-function fromReversal(row: ReversalRow): MoneyRequest {
-  const { payment, income, expense } = row;
+function fromReversal(row: ReversalRow, educationFund: Fund): MoneyRequest {
+  const { payment, income, expense, disbursement } = row;
   const base = {
     kind: 'reversal' as const,
     id: row.id,
@@ -413,6 +429,18 @@ function fromReversal(row: ReversalRow): MoneyRequest {
       recorders: [income.recordedById],
       people: [],
       href: null,
+    };
+  }
+  if (disbursement) {
+    const { application } = disbursement;
+    return {
+      ...base,
+      title: `Reverse bursary payment ${disbursement.refNo}, for ${application.membership.person.fullName}`,
+      amountCents: cents(disbursement.amountCents),
+      funds: [fundView(educationFund)],
+      recorders: [disbursement.paidById],
+      people: [application.membership.personId],
+      href: `/bursaries/${application.id}`,
     };
   }
   return {

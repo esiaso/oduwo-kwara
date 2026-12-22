@@ -22,6 +22,10 @@ import type {
   RequestKind,
   RequestStatus,
   Role,
+  BursaryStatus,
+  PayeeKind,
+  SchoolState,
+  ScoringMeasure,
 } from './enums.js';
 import type { SettingDefinition, SettingValue } from './settings.js';
 
@@ -111,6 +115,7 @@ export interface PersonProfile extends PersonBrief {
   access: 'full' | 'limited';
   /** May open this member's contribution statement. */
   canSeeStatement: boolean;
+  canSeeSchool: boolean;
   canEdit: boolean;
   age: number | null;
   ageIsApproximate: boolean;
@@ -234,6 +239,14 @@ export interface ImportBatchView {
   errorCount: number;
   warningCount: number;
   rows: ImportRowView[];
+}
+
+export interface NoticeView {
+  id: string;
+  text: string;
+  href: string | null;
+  at: string;
+  isRead: boolean;
 }
 
 export interface HomeSummary {
@@ -484,4 +497,199 @@ export interface ExpenseView extends ExpenseListItem {
   can: { edit: boolean; submit: boolean; discard: boolean; pay: boolean; attach: boolean; reverse: boolean };
   /** Why it cannot be paid by this treasurer now */
   cannotPay: string | null;
+}
+
+// Schools and bursaries
+
+export interface LevelView {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface SchoolView {
+  id: string;
+  name: string;
+  place: string | null;
+  /** Only for people who pay bursaries or manage the list */
+  paymentDetails: string | null;
+  isActive: boolean;
+}
+
+export interface SchoolRecordView {
+  id: string;
+  year: number;
+  state: SchoolState;
+  school: SchoolView | null;
+  level: LevelView | null;
+  className: string | null;
+  admissionNo: string | null;
+  isBoarding: boolean;
+  feesCents: number | null;
+  feeBalanceCents: number | null;
+  performanceNote: string | null;
+  hasReportCard: boolean;
+  needsSupport: boolean;
+  supportReason: string | null;
+  supportCents: number | null;
+  /** Why they are out of school, or what they completed */
+  outcomeNote: string | null;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export interface SchoolHistory {
+  person: PersonBrief;
+  records: SchoolRecordView[];
+  canEdit: boolean;
+  /** An active member, so a clerk or their family can apply for them */
+  canApply: boolean;
+}
+
+export interface StudentRow {
+  person: PersonBrief;
+  age: number | null;
+  /** Null when this year has not been updated yet */
+  record: SchoolRecordView | null;
+  /** The latest earlier year, to copy from */
+  previous: SchoolRecordView | null;
+}
+
+export interface StudentPage extends Page<StudentRow> {
+  counts: { all: number; missing: number; inSchool: number; needsSupport: number; out: number; completed: number };
+}
+
+export interface BursaryBrief {
+  id: string;
+  refNo: string;
+  student: PersonBrief;
+  year: number;
+  school: string;
+  isAppeal: boolean;
+  status: BursaryStatus;
+  requestedCents: number;
+  /** Null until the committee has agreed */
+  awardCents: number | null;
+  paidCents: number;
+  submittedAt: string | null;
+}
+
+export interface BursaryPage extends Page<BursaryBrief> {
+  fund: FundBalance | null;
+}
+
+export interface CriterionView {
+  id: string;
+  name: string;
+  guidance: string;
+  maxPoints: number;
+  measure: ScoringMeasure;
+  isActive: boolean;
+}
+
+export interface ScoreView {
+  criterion: CriterionView;
+  points: number | null;
+  /** What the records point to. Null when it needs a person's judgement. */
+  suggested: number | null;
+  suggestedBecause: string | null;
+  scoredBy: string | null;
+}
+
+export interface BursaryReview {
+  scores: ScoreView[];
+  totalPoints: number;
+  maxPoints: number;
+  /** The amount the first approval put forward */
+  proposedCents: number | null;
+  approvals: BursaryDecisionView[];
+  /** Decisions before the application or the amount changed */
+  earlier: BursaryDecisionView[];
+  approvalsNeeded: number;
+  orphan: 'NONE' | 'ONE_PARENT' | 'BOTH_PARENTS';
+  /** Overdue contributions of the student and their parents. For information only. */
+  arrears: { person: PersonBrief; overdueCents: number }[];
+  earlierAwards: BursaryBrief[];
+  /** The most that can still be awarded this year. Null when there is no limit. */
+  limitLeftCents: number | null;
+  availableCents: number;
+  warning: string | null;
+}
+
+export interface BursaryDecisionView extends ApprovalView {
+  amountCents: number | null;
+}
+
+export interface DisbursementView {
+  id: string;
+  refNo: string;
+  amountCents: number;
+  paidOn: IsoDate;
+  method: PaymentMethod;
+  reference: string | null;
+  payeeKind: PayeeKind;
+  payeeName: string;
+  payeeReason: string | null;
+  paidBy: string;
+  isReversed: boolean;
+  reversal: ReversalBrief | null;
+  canReverse: boolean;
+}
+
+export interface BursaryView extends BursaryBrief {
+  schoolId: string;
+  className: string;
+  /** The family's own words and papers. Hidden from people who only handle payment. */
+  details: {
+    feeBalanceCents: number;
+    reason: string;
+    household: string;
+    otherSupport: string | null;
+    hasFeeStructure: boolean;
+    hasReportCard: boolean;
+  } | null;
+  createdBy: string;
+  /** Why it was turned down or put off, shown to the applicant */
+  decisionReason: string | null;
+  appealOf: { id: string; refNo: string } | null;
+  appeal: { id: string; refNo: string } | null;
+  releaseReason: string | null;
+  confirmedAt: string | null;
+  confirmedBy: string | null;
+  /** Null for people who may not see how it was judged */
+  review: BursaryReview | null;
+  schoolPaymentDetails: string | null;
+  payments: DisbursementView[];
+  can: {
+    edit: boolean;
+    submit: boolean;
+    discard: boolean;
+    appeal: boolean;
+    startReview: boolean;
+    score: boolean;
+    decide: boolean;
+    pay: boolean;
+    release: boolean;
+    confirm: boolean;
+  };
+  /** Why this committee member cannot decide */
+  cannotDecide: string | null;
+  /** Why this treasurer cannot pay it now */
+  cannotPay: string | null;
+}
+
+/** Filled in for the applicant when they start. */
+export interface BursaryStart {
+  person: PersonBrief;
+  year: number;
+  record: SchoolRecordView | null;
+  limitCents: number | null;
+  /** Why no application can be made, or null */
+  blocked: string | null;
+}
+
+/** Someone this user may apply for */
+export interface MyStudent {
+  person: PersonBrief;
+  blocked: string | null;
 }

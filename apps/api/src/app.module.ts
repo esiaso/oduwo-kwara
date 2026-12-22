@@ -3,8 +3,10 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BursariesModule } from './bursaries/bursaries.module.js';
 import { CommonModule } from './common/common.module.js';
 import { ContributionsModule } from './contributions/contributions.module.js';
+import { EducationModule } from './education/education.module.js';
 import { ExpensesModule } from './expenses/expenses.module.js';
 import { FamilyModule } from './family/family.module.js';
 import { HomeModule } from './home/home.module.js';
@@ -12,6 +14,7 @@ import { ImportsModule } from './imports/imports.module.js';
 import { MarriagesModule } from './marriages/marriages.module.js';
 import { MembershipsModule } from './memberships/memberships.module.js';
 import { MoneyModule } from './money/money.module.js';
+import { NoticesModule } from './notices/notices.module.js';
 import { PeopleModule } from './people/people.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { TreeModule } from './tree/tree.module.js';
@@ -34,6 +37,9 @@ import { UsersModule } from './users/users.module.js';
     TreeModule,
     ContributionsModule,
     ExpensesModule,
+    NoticesModule,
+    EducationModule,
+    BursariesModule,
     HomeModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

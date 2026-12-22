@@ -81,10 +81,11 @@ export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export const REQUEST_KINDS = ['expense', 'transfer', 'reversal'] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 
-export const DECISIONS = ['APPROVE', 'REJECT'] as const;
+/** Only a bursary can be put off for later. */
+export const DECISIONS = ['APPROVE', 'REJECT', 'DEFER'] as const;
 export type Decision = (typeof DECISIONS)[number];
 
-export const LEDGER_KINDS = ['CONTRIBUTION', 'INCOME', 'EXPENSE', 'TRANSFER', 'REVERSAL'] as const;
+export const LEDGER_KINDS = ['CONTRIBUTION', 'INCOME', 'EXPENSE', 'TRANSFER', 'REVERSAL', 'BURSARY'] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
 /** How a member stands for one fund and year. */
@@ -93,3 +94,26 @@ export type ContributionState = (typeof CONTRIBUTION_STATES)[number];
 
 /** Whole cents. Larger than any real amount, and still exact in JavaScript. */
 export const MAX_CENTS = 1_000_000_000_000;
+
+export const SCHOOL_STATES = ['IN_SCHOOL', 'OUT_OF_SCHOOL', 'COMPLETED'] as const;
+export type SchoolState = (typeof SCHOOL_STATES)[number];
+
+export const BURSARY_STATUSES = [
+  'DRAFT',
+  'SUBMITTED',
+  'UNDER_REVIEW',
+  'DEFERRED',
+  'APPROVED',
+  'REJECTED',
+  'DISBURSED',
+  'CONFIRMED',
+  'CANCELLED',
+] as const;
+export type BursaryStatus = (typeof BURSARY_STATUSES)[number];
+
+/** What a scoring rule looks at. The system suggests points for all but MANUAL. */
+export const SCORING_MEASURES = ['MANUAL', 'ORPHAN', 'FEE_BALANCE', 'PREVIOUS_SUPPORT'] as const;
+export type ScoringMeasure = (typeof SCORING_MEASURES)[number];
+
+export const PAYEE_KINDS = ['SCHOOL', 'FAMILY'] as const;
+export type PayeeKind = (typeof PAYEE_KINDS)[number];

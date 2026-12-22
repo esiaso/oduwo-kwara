@@ -106,6 +106,15 @@ export class FamilySnapshot {
     );
   }
 
+  /** Someone may apply for support for themselves and for their children of any age, but not for a stepchild. */
+  isOwnOrChild(actor: Actor, id: string): boolean {
+    return (
+      actor.personId !== null &&
+      (actor.personId === id ||
+        this.parentsOf(id).some((link) => link.parentId === actor.personId && link.kind !== 'STEP'))
+    );
+  }
+
   /** What this viewer may see on a card. Children's photos and birth years stay hidden. */
   brief(actor: Actor, id: string): PersonBrief {
     const person = this.get(id);

@@ -20,7 +20,15 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
   }
 }
 
-export type CounterName = 'person_ref' | 'member_no' | 'receipt_no' | 'expense_no' | 'transfer_no' | 'reversal_no';
+export type CounterName =
+  | 'person_ref'
+  | 'member_no'
+  | 'receipt_no'
+  | 'expense_no'
+  | 'transfer_no'
+  | 'reversal_no'
+  | 'bursary_no'
+  | 'disbursement_no';
 
 /** The next number in a series. Two people asking at once wait for each other. */
 export async function nextNumber(tx: Tx, name: CounterName): Promise<number> {

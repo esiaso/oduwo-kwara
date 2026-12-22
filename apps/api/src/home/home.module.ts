@@ -1,9 +1,13 @@
 import type { HomeSummary } from '@family/shared';
 import { Controller, Get, Module } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { BursariesModule } from '../bursaries/bursaries.module.js';
+import { ReviewService } from '../bursaries/review.service.js';
 import { type Actor, canManagePeople, hasRole } from '../common/actor.js';
 import { CurrentActor } from '../common/decorators.js';
 import { PrismaService } from '../common/prisma.service.js';
+import { EducationModule } from '../education/education.module.js';
+import { StudentsService } from '../education/students.service.js';
 import { ExpensesModule } from '../expenses/expenses.module.js';
 import { RequestsService } from '../expenses/requests.service.js';
 import { FamilyService } from '../family/family.service.js';
@@ -17,6 +21,8 @@ export class HomeController {
     private readonly family: FamilyService,
     private readonly requests: RequestsService,
     private readonly charges: ChargesService,
+    private readonly students: StudentsService,
+    private readonly bursaries: ReviewService,
   ) {}
 
   /** Totals for everyone, and a list of what is waiting for this person's roles. */
@@ -32,11 +38,13 @@ export class HomeController {
           where: { isDeceased: false, archivedAt: null, consents: { none: { withdrawnOn: null } } },
         }),
       ]);
+      const notUpdated = await this.students.countMissing(actor);
       const unconnected = people.filter((person) => family.position(person.id).placement === 'UNCONNECTED').length;
       tasks.push(
         { label: 'Records to check', count: flags, href: '/review' },
         { label: 'People with no consent recorded', count: noConsent, href: '/people?show=NO_CONSENT' },
         { label: 'People not connected to the tree', count: unconnected, href: '/people?show=UNCONNECTED' },
+        { label: 'School records to update this year', count: notUpdated, href: '/school?show=MISSING' },
       );
     }
     if (hasRole(actor, 'ADMIN')) {
@@ -45,16 +53,19 @@ export class HomeController {
     }
     if (hasRole(actor, 'COMMITTEE')) {
       tasks.push({ label: 'Waiting for your approval', count: await this.requests.countForApprover(actor), href: '/approvals' });
+      tasks.push({ label: 'Bursary applications to review', count: await this.bursaries.countForReviewer(actor), href: '/bursaries' });
     }
     if (hasRole(actor, 'TREASURER')) {
       const year = await this.charges.currentYear();
-      const [toPay, rejected, opened] = await Promise.all([
+      const [toPay, rejected, opened, bursaries] = await Promise.all([
         this.prisma.expense.count({ where: { status: 'APPROVED' } }),
         this.prisma.expense.count({ where: { status: 'REJECTED', requestedById: actor.userId } }),
         this.prisma.contributionRule.count({ where: { year } }),
+        this.prisma.bursaryApplication.count({ where: { status: 'APPROVED' } }),
       ]);
       tasks.push(
         { label: 'Approved expenses to pay', count: toPay, href: '/money/expenses?status=APPROVED' },
+        { label: 'Approved bursaries to pay', count: bursaries, href: '/bursaries?status=APPROVED' },
         { label: 'Your expenses that were rejected', count: rejected, href: '/money/expenses?status=REJECTED' },
         { label: `Open contributions for ${year}`, count: opened === 0 ? 1 : 0, href: '/money/contributions' },
       );
@@ -68,5 +79,5 @@ export class HomeController {
   }
 }
 
-@Module({ imports: [ExpensesModule], controllers: [HomeController] })
+@Module({ imports: [ExpensesModule, EducationModule, BursariesModule], controllers: [HomeController] })
 export class HomeModule {}

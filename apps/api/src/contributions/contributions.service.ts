@@ -185,6 +185,19 @@ export class ContributionsService {
     return account?.settlement(fundId).owedCents ?? 0;
   }
 
+  /** Contributions that are past their due date, for each of these people who is a member. */
+  async overdueOf(personIds: string[]): Promise<Map<string, number>> {
+    const members = await this.prisma.membership.findMany({ where: { personId: { in: personIds } } });
+    const funds = await this.mainFunds(this.prisma);
+    const totals = await Promise.all(
+      members.map(async ({ id, personId }) => {
+        const account = (await this.accounts(this.prisma, id)).get(id)!;
+        return [personId, funds.reduce((sum, fund) => sum + overdue(account.settlement(fund.id), today()), 0)] as const;
+      }),
+    );
+    return new Map(totals);
+  }
+
   // Exemptions --------------------------------------------------------------
 
   async exemptions(actor: Actor, year: number): Promise<ExemptionView[]> {
@@ -283,7 +296,7 @@ export class ContributionsService {
   /** Every member's charges, exemptions and payments, ready to be settled. */
   private async accounts(db: Tx, membershipId?: string): Promise<Map<string, MemberAccount>> {
     const only = membershipId ? { membershipId } : {};
-    const [members, charges, exemptions, paid] = await Promise.all([
+    const [members, charges, exemptions, paid, students] = await Promise.all([
       db.membership.findMany({
         where: membershipId ? { id: membershipId } : {},
         select: {
@@ -299,10 +312,19 @@ export class ContributionsService {
         where: { ...only, payment: { reversedAt: null } },
         _sum: { amountCents: true },
       }),
+      db.schoolRecord.findMany({
+        where: { ...only, state: { in: ['IN_SCHOOL', 'COMPLETED'] } },
+        select: { membershipId: true, year: true },
+      }),
     ]);
     const excused = new Map(
       exemptions.map((row) => [`${row.membershipId}:${row.year}:${row.fundId ?? 'ALL'}`, REASONS[row.reason]]),
     );
+    // A school record for a year excuses that year, without anyone having to enter it again.
+    for (const { membershipId: id, year } of students) {
+      const key = `${id}:${year}:ALL`;
+      if (!excused.has(key)) excused.set(key, REASONS.IN_SCHOOL);
+    }
     const lines = new Map<string, ChargeLine[]>();
     for (const charge of charges) {
       const key = `${charge.membershipId}:${charge.fundId}`;

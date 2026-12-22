@@ -20,6 +20,11 @@ const DATABASE_RULES: Record<string, string> = {
   two_different_funds: 'Choose two different funds.',
   not_own_request: 'You cannot approve something you asked for yourself.',
   not_enough_approvals: 'This does not have enough approvals yet.',
+  one_bursary_per_year: 'There is already an application for this student and year.',
+  only_one_appeal: 'Only one appeal is allowed.',
+  award_is_permanent: 'This award has been agreed, so it cannot be changed.',
+  bursary_not_payable: 'This bursary cannot be paid now.',
+  more_than_awarded: 'That is more than is left of the award.',
   fund_would_be_overspent: 'The fund does not hold enough money for this.',
   death_not_before_birth: 'The date of death cannot be before the date of birth.',
 };
