@@ -90,6 +90,11 @@ export default function ProfilePage() {
             {t('Contributions')}
           </Link>
         )}
+        {person.canSeeSchool && (
+          <Link href={`/school/${id}`} className="btn btn-plain">
+            {t('School')}
+          </Link>
+        )}
         {canChange && (
           <>
             <Link href={`/people/${id}/edit`} className="btn btn-plain">

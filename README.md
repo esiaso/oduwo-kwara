@@ -1,7 +1,7 @@
 # Family registry
 
-A private register of the family: people, marriages, membership, the family tree, contributions, appeals and expenses.
-Phases 1 and 2 of the Family Registry, Contributions and Welfare System.
+A private register of the family: people, marriages, membership, the family tree, contributions, appeals,
+expenses, school records and bursaries. Phases 1 to 3 of the Family Registry, Contributions and Welfare System.
 
 | Folder | What it is |
 |---|---|
@@ -34,13 +34,15 @@ Every sample password is `sample-password`. **Never enter real people while thes
 
 To stop: `docker compose down`. To also erase all the data: `docker compose down --volumes`.
 
-## Update from Phase 1
+## Update from an earlier phase
 
 1. Take a backup first if there is anything you want to keep: `scripts/backup.sh`
-2. `docker compose up --build -d`. The new tables are added to your existing database.
-3. The sample payments need an empty system. If you only have the sample family, start again with
-   `docker compose down --volumes`, then steps 3 and 4 above. **This erases everything in the system**,
-   and you set up the authenticator app again.
+2. `docker compose up --build -d`. The new tables are added to your existing database, and nothing is lost.
+3. If you are trying it out with the sample family from Phase 2, run the command in step 4 above again.
+   It adds sample schools, students and bursaries to the family that is already there.
+
+The sample from Phase 1 has no payments, so it cannot be added to. Start again with `docker compose down --volumes`,
+then steps 3 and 4 above. **This erases everything in the system.**
 
 ## Start with real records
 
@@ -51,11 +53,12 @@ Use a fresh, empty system: no sample family.
    `docker compose exec api node dist/cli/create-admin.js you@family.org "Your Name"`
 3. Open the link it prints, choose a password and set up your authenticator app.
 4. Under **Users and roles**, add the clerk. Under **Family settings**, enter the family's name and amounts.
-
 5. Add the treasurer and at least three committee members, and link each login to that person's own record.
    Without the link, the system cannot tell who is related to whom and stops them from approving payments to relatives.
 6. As the treasurer, record what each fund holds now under **Money, Other income**, then open the year under
    **Money, Contributions**. No one owes anything until a year is opened.
+7. As the clerk, add the schools under **School records, Schools and levels**, then update each student for the year.
+   A student with a school record is excused from that year's contributions.
 
 If an administrator is locked out, the same command gives them a new link.
 
@@ -94,6 +97,15 @@ API documentation: http://localhost:4000/api/docs
 - The database itself refuses a payment that is not fully shared out, an approval by the person who asked, spending
   without enough approvals, and spending more than a fund holds.
 - The system records payments. It does not send or collect money.
+
+## How bursaries are decided
+
+- The student must be an active member when applying, at approval and at payment.
+- Nobody can review an application they entered, or one for themselves, their child, husband or wife.
+- An award is final when enough committee members approve the same amount. The number is in **Family settings**.
+- A treasurer who approved a bursary cannot pay it. Every payment needs proof, and the total can never pass the award.
+- What the family writes about its situation is read only by clerks, the committee, administrators and auditors. The scores are hidden from
+  the family and the clerks.
 
 ## Tests
 

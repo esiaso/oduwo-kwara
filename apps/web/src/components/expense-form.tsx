@@ -6,17 +6,15 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { todayIso } from '@/lib/labels';
 import { badAmount, moneyText, parseMoney } from '@/lib/money';
-import { shrinkReceipt } from '@/lib/photo';
+import { documentForm } from '@/lib/photo';
 import { t } from '@/lib/text';
 import { useAction, useApi } from '@/lib/use-api';
 import { AmountField, FundField } from './money';
 import { PersonPicker } from './person-picker';
-import { ActionForm, Card, CheckField, ErrorNotice, Field, Loading, SelectField, TextField } from './ui';
+import { ActionForm, Card, CheckField, DocumentField, ErrorNotice, Loading, SelectField, TextAreaField, TextField } from './ui';
 
 export async function sendReceipt(expenseId: string, file: File) {
-  const form = new FormData();
-  form.append('receipt', await shrinkReceipt(file), file.type === 'application/pdf' ? 'receipt.pdf' : 'receipt.jpg');
-  await api(`/expenses/${expenseId}/receipt`, 'PUT', form);
+  await api(`/expenses/${expenseId}/receipt`, 'PUT', await documentForm('receipt', file));
 }
 
 /** For a new expense, or one being changed. */
@@ -95,16 +93,8 @@ export function ExpenseForm({ expense }: { expense?: ExpenseView }) {
           ) : (
             <TextField label={t('Who will be paid?')} hint={t('A shop, hospital or person')} maxLength={120} value={payeeName} onChange={setPayeeName} />
           )}
-          <Field label={t('What is it for?')}>
-            {(props) => (
-              <textarea className="input" rows={3} required maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} {...props} />
-            )}
-          </Field>
-          <Field label={t('Receipt or quotation')} optional hint={t('A photo or PDF. You can also add it later.')}>
-            {(props) => (
-              <input type="file" accept="image/*,application/pdf" className="input" onChange={(e) => setReceipt(e.target.files?.[0] ?? null)} {...props} />
-            )}
-          </Field>
+          <TextAreaField label={t('What is it for?')} maxLength={1000} value={description} onChange={setDescription} />
+          <DocumentField label={t('Receipt or quotation')} optional hint={t('A photo or PDF. You can also add it later.')} onChange={setReceipt} />
           <CheckField
             label={t('Send to the committee now')}
             help={t('Leave this off to keep it as a draft.')}

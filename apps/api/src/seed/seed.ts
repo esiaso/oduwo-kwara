@@ -8,6 +8,7 @@ import { PrismaService } from '../common/prisma.service.js';
 import { FamilyService } from '../family/family.service.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
 import { PeopleService } from '../people/people.service.js';
+import { addSampleEducation } from './add-sample-education.js';
 import { addSampleMoney } from './add-sample-money.js';
 import { SAMPLE_FAMILY } from './sample-family.js';
 
@@ -25,9 +26,11 @@ const SAMPLE_USERS: { email: string; name: string; roles: Role[]; person?: strin
 ];
 
 const userIds = new Map<string, string>();
+const ids = new Map<string, string>();
 function actorFor(email: string): Actor {
-  const { name, roles } = SAMPLE_USERS.find((user) => user.email === email)!;
-  return { userId: userIds.get(email)!, sessionId: '', displayName: name, personId: null, roles, stage: 'FULL', ip: null };
+  const { name, roles, person } = SAMPLE_USERS.find((user) => user.email === email)!;
+  const personId = (person && ids.get(person)) ?? null;
+  return { userId: userIds.get(email)!, sessionId: '', displayName: name, personId, roles, stage: 'FULL', ip: null };
 }
 
 const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
@@ -38,8 +41,47 @@ const families = app.get(FamilyService);
 
 try {
   if (process.env.NODE_ENV === 'production') throw new Error('Sample data is not for a live system.');
-  if ((await prisma.person.count()) > 0) throw new Error('There are already people here. Sample data needs an empty database.');
+  if (await isOlderSample()) {
+    await addEducation();
+    console.log('Added sample schools, school records and bursaries to the sample family that was already here.');
+  } else {
+    if ((await prisma.person.count()) > 0) throw new Error('There are already people here. Sample data needs an empty database.');
+    await addEverything();
+    console.log(`Added ${SAMPLE_FAMILY.length} invented people, two years of payments, some students, and these logins, all with the password "${PASSWORD}":`);
+    for (const user of SAMPLE_USERS) console.log(`  ${user.email.padEnd(24)} ${user.roles.join(', ')}`);
+  }
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+} finally {
+  await app.close();
+}
 
+/** The sample family from before there were school records. Finds everyone again by their invented name. */
+async function isOlderSample(): Promise<boolean> {
+  const [everyone, users, schools] = await Promise.all([
+    prisma.person.findMany({ select: { id: true, fullName: true } }),
+    prisma.user.findMany({ where: { email: { in: SAMPLE_USERS.map((user) => user.email) } } }),
+    prisma.school.count(),
+  ]);
+  if (schools > 0 || users.length < SAMPLE_USERS.length) return false;
+  const byName = new Map(everyone.map((person) => [person.fullName, person.id]));
+  if (!SAMPLE_FAMILY.every((sample) => byName.has(sample.name))) return false;
+  for (const sample of SAMPLE_FAMILY) ids.set(sample.key, byName.get(sample.name)!);
+  for (const user of users) userIds.set(user.email!, user.id);
+  return true;
+}
+
+async function addEducation() {
+  await addSampleEducation(app, (key) => ids.get(key)!, {
+    clerk: actorFor('clerk@example.com'),
+    member: actorFor('member@example.com'),
+    treasurer: actorFor('treasurer@example.com'),
+    committee: [actorFor('committee@example.com'), actorFor('committee2@example.com')],
+  });
+}
+
+async function addEverything() {
   const passwordHash = await hash(PASSWORD);
   for (const user of SAMPLE_USERS) {
     const { id } = await prisma.user.create({
@@ -60,7 +102,6 @@ try {
     });
   });
 
-  const ids = new Map<string, string>();
   for (const sample of SAMPLE_FAMILY) {
     const yearOnly = sample.born.length === 4;
     const { spouse } = sample;
@@ -110,17 +151,7 @@ try {
 
   await addSampleMoney(app, (key) => ids.get(key)!, {
     treasurer: actorFor('treasurer@example.com'),
-    committee: ['committee@example.com', 'committee2@example.com'].map((email) => ({
-      ...actorFor(email),
-      personId: ids.get(SAMPLE_USERS.find((user) => user.email === email)!.person!)!,
-    })),
+    committee: ['committee@example.com', 'committee2@example.com'].map(actorFor),
   });
-
-  console.log(`Added ${SAMPLE_FAMILY.length} invented people, two years of payments, and these logins, all with the password "${PASSWORD}":`);
-  for (const user of SAMPLE_USERS) console.log(`  ${user.email.padEnd(24)} ${user.roles.join(', ')}`);
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-} finally {
-  await app.close();
+  await addEducation();
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { t } from '@/lib/text';
 
 export function PageTitle({ title, children, note }: { title: string; note?: ReactNode; children?: ReactNode }) {
@@ -133,6 +134,36 @@ export function TextField({ label, hint, optional, onChange, ...input }: TextPro
   );
 }
 
+type AreaProps = Omit<ComponentProps<'textarea'>, 'onChange' | 'value'> & Pick<TextProps, 'label' | 'hint' | 'optional' | 'value' | 'onChange'>;
+
+export function TextAreaField({ label, hint, optional, onChange, ...area }: AreaProps) {
+  return (
+    <Field label={label} hint={hint} optional={optional}>
+      {(props) => (
+        <textarea className="input" rows={3} required={!optional} {...area} {...props} onChange={(e) => onChange(e.target.value)} />
+      )}
+    </Field>
+  );
+}
+
+/** One photo or PDF. */
+export function DocumentField({ label, hint, optional, onChange }: Pick<TextProps, 'label' | 'hint' | 'optional'> & { onChange: (file: File | null) => void }) {
+  return (
+    <Field label={label} hint={hint ?? t('A photo or PDF')} optional={optional}>
+      {(props) => (
+        <input
+          type="file"
+          accept="image/*,application/pdf"
+          className="input"
+          required={!optional}
+          onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+          {...props}
+        />
+      )}
+    </Field>
+  );
+}
+
 interface SelectProps<T extends string> {
   label: string;
   hint?: ReactNode;
@@ -237,7 +268,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     if (!dialog.open) dialog.showModal();
     return () => dialog.close();
   }, []);
-  return (
+  return createPortal(
     <dialog
       ref={ref}
       aria-labelledby={titleId}
@@ -258,7 +289,8 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         </button>
       </div>
       {children}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 
@@ -285,6 +317,8 @@ export function ActionForm({
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
+        // A dialog opened from inside a form must not submit that form too.
+        e.stopPropagation();
         onSubmit();
       }}
     >

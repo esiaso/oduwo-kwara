@@ -1,11 +1,58 @@
 'use client';
 
-import type { HomeSummary } from '@family/shared';
+import type { HomeSummary, NoticeView } from '@family/shared';
 import Link from 'next/link';
+import { useState } from 'react';
 import { useMe } from '@/components/me';
 import { Card, ErrorNotice, Loading, PageTitle } from '@/components/ui';
+import { api } from '@/lib/api';
+import { showTime } from '@/lib/labels';
 import { t } from '@/lib/text';
-import { useApi } from '@/lib/use-api';
+import { useAction, useApi } from '@/lib/use-api';
+
+/** News about the user's own applications. */
+function Notices() {
+  const { data, reload } = useApi<NoticeView[]>('/notices');
+  const { run } = useAction();
+  const [showAll, setShowAll] = useState(false);
+  if (!data || data.length === 0) return null;
+  const hasNew = data.some((notice) => !notice.isRead);
+  return (
+    <Card
+      title={t('News for you')}
+      action={
+        hasNew && (
+          <button
+            type="button"
+            className="link py-2"
+            onClick={() => run(async () => {
+              await api('/notices/read', 'POST');
+              await reload();
+            })}
+          >
+            {t('Mark all as read')}
+          </button>
+        )
+      }
+    >
+      <ul className="divide-y divide-line">
+        {(showAll ? data : data.slice(0, 3)).map((notice) => (
+          <li key={notice.id}>
+            <Link href={notice.href ?? '/'} className={`block py-2.5 hover:text-brand ${notice.isRead ? 'text-soft' : 'font-semibold'}`}>
+              {notice.text}
+              <span className="block text-sm font-normal text-soft">{showTime(notice.at)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {!showAll && data.length > 3 && (
+        <button type="button" className="link py-2" onClick={() => setShowAll(true)}>
+          {t('Show all {count}', { count: data.length })}
+        </button>
+      )}
+    </Card>
+  );
+}
 
 export default function HomePage() {
   const { me, has, isClerk } = useMe();
@@ -41,12 +88,19 @@ export default function HomePage() {
               {t('Find someone')}
             </Link>
           )}
+          {has('MEMBER') && (
+            <Link href="/bursaries" className="btn btn-plain">
+              {t('Bursaries')}
+            </Link>
+          )}
           {me.personId && has('MEMBER') && (
             <Link href={`/money/statement/${me.personId}`} className="btn btn-plain">
               {t('My contributions')}
             </Link>
           )}
         </div>
+
+        <Notices />
 
         {has('ADMIN', 'CLERK', 'TREASURER', 'COMMITTEE') && (
           <Card title={t('Waiting for you')}>

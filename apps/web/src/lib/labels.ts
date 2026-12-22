@@ -1,9 +1,11 @@
 import type {
   AppealKind,
+  BursaryStatus,
   ConsentMethod,
   ContributionFrequency,
   ContributionState,
   DatePrecision,
+  Decision,
   ExemptionReason,
   ExpenseStatus,
   FlagKind,
@@ -12,9 +14,11 @@ import type {
   MarriageType,
   MembershipStatus,
   ParentKind,
+  PayeeKind,
   PaymentMethod,
   PersonBrief,
   Role,
+  SchoolState,
 } from '@family/shared';
 import { t } from './text';
 
@@ -165,3 +169,37 @@ export const requestStatusLabels: Record<ExpenseStatus, string> = {
   REJECTED: t('Rejected'),
   PAID: t('Paid'),
 };
+
+export const decisionLabels: Record<Decision, string> = {
+  APPROVE: t('Approved'),
+  REJECT: t('Rejected'),
+  DEFER: t('Put off'),
+};
+
+export const schoolStateLabels: Record<SchoolState, string> = {
+  IN_SCHOOL: t('In school'),
+  OUT_OF_SCHOOL: t('Out of school'),
+  COMPLETED: t('Finished'),
+};
+
+export const bursaryStatusLabels: Record<BursaryStatus, string> = {
+  DRAFT: t('Draft'),
+  SUBMITTED: t('Submitted'),
+  UNDER_REVIEW: t('Under review'),
+  DEFERRED: t('Put off for now'),
+  APPROVED: t('Approved, to be paid'),
+  REJECTED: t('Not approved'),
+  DISBURSED: t('Paid'),
+  CONFIRMED: t('Paid and confirmed'),
+  CANCELLED: t('Cancelled'),
+};
+
+export const payeeKindLabels: Record<PayeeKind, string> = {
+  SCHOOL: t('The school'),
+  FAMILY: t('The student or family'),
+};
+
+/** School years are named after the calendar year they start in. */
+export function thisYear(): number {
+  return Number(todayIso().slice(0, 4));
+}

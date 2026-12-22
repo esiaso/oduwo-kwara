@@ -1,6 +1,7 @@
 'use client';
 
 import type { RequestView } from '@family/shared';
+import Link from 'next/link';
 import { RequestCard } from '@/components/request-card';
 import { Card, ErrorNotice, Loading, PageTitle } from '@/components/ui';
 import { t } from '@/lib/text';
@@ -14,7 +15,11 @@ export default function ApprovalsPage() {
   const others = data.filter((request) => !request.canDecide);
   return (
     <>
-      <PageTitle title={t('Approvals')} note={t('Expenses, transfers and corrections waiting for the committee.')} />
+      <PageTitle title={t('Approvals')} note={t('Expenses, transfers and corrections waiting for the committee.')}>
+        <Link href="/bursaries" className="btn btn-plain">
+          {t('Bursary applications')}
+        </Link>
+      </PageTitle>
       <div className="space-y-4">
         {mine.length === 0 && (
           <Card>

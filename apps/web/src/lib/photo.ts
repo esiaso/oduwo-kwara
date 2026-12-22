@@ -28,8 +28,16 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
   return draw(bitmap, middle, Math.min(1, 800 / side));
 }
 
+/** Adds a photo or PDF to a form, made small enough for a slow connection. */
+export async function documentForm(field: string, file: File, values: Record<string, string> = {}): Promise<FormData> {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(values)) form.append(key, value);
+  form.append(field, await shrinkReceipt(file), file.type === 'application/pdf' ? `${field}.pdf` : `${field}.jpg`);
+  return form;
+}
+
 /** Shrinks a photo of a receipt, keeping all of it. A PDF is sent as it is. */
-export async function shrinkReceipt(file: File): Promise<Blob> {
+async function shrinkReceipt(file: File): Promise<Blob> {
   if (file.type === 'application/pdf') return file;
   const bitmap = await read(file);
   const { width, height } = bitmap;

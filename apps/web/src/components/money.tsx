@@ -2,6 +2,7 @@
 
 import type {
   ApprovalView,
+  BursaryDecisionView,
   ExpenseStatus,
   FundBalance,
   FundView,
@@ -12,7 +13,7 @@ import type {
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { api } from '@/lib/api';
-import { paymentMethodLabels, requestStatusLabels, showTime } from '@/lib/labels';
+import { decisionLabels, paymentMethodLabels, requestStatusLabels, showTime } from '@/lib/labels';
 import { showMoney } from '@/lib/money';
 import { t } from '@/lib/text';
 import { ReasonDialog } from './profile-dialogs';
@@ -145,14 +146,15 @@ export function fundNames(funds: FundView[]): string {
   return funds.map((fund) => fund.name).join(', ');
 }
 
-export function ApprovalList({ approvals }: { approvals: ApprovalView[] }) {
+const decisionTones = { APPROVE: 'good', REJECT: 'bad', DEFER: 'warn' } as const;
+
+export function ApprovalList({ approvals }: { approvals: (ApprovalView | BursaryDecisionView)[] }) {
   return (
     <ul className="space-y-2">
       {approvals.map((approval) => (
         <li key={approval.at}>
-          <Badge tone={approval.decision === 'APPROVE' ? 'good' : 'bad'}>
-            {approval.decision === 'APPROVE' ? t('Approved') : t('Rejected')}
-          </Badge>{' '}
+          <Badge tone={decisionTones[approval.decision]}>{decisionLabels[approval.decision]}</Badge>{' '}
+          {'amountCents' in approval && typeof approval.amountCents === 'number' && <strong>{showMoney(approval.amountCents)} </strong>}
           {approval.name} <span className="text-sm text-soft">{showTime(approval.at)}</span>
           {approval.comment && <span className="block text-soft">“{approval.comment}”</span>}
         </li>
@@ -177,7 +179,7 @@ export function ReverseDialog({
   onClose,
   onSaved,
 }: {
-  source: { paymentId: string } | { incomeId: string } | { expenseId: string };
+  source: { paymentId: string } | { incomeId: string } | { expenseId: string } | { disbursementId: string };
   onClose: () => void;
   onSaved: () => void;
 }) {
