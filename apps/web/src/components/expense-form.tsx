@@ -29,6 +29,8 @@ export function ExpenseForm({ expense }: { expense?: ExpenseView }) {
   const [isFamily, setFamily] = useState(Boolean(expense?.payee));
   const [payee, setPayee] = useState<PersonBrief | null>(expense?.payee ?? null);
   const [payeeName, setPayeeName] = useState(expense?.payeeName ?? '');
+  const [isWelfare, setWelfare] = useState(Boolean(expense?.beneficiary));
+  const [beneficiary, setBeneficiary] = useState<PersonBrief | null>(expense?.beneficiary ?? null);
   const [description, setDescription] = useState(expense?.description ?? '');
   const [receipt, setReceipt] = useState<File | null>(null);
   const [submitNow, setSubmitNow] = useState(true);
@@ -44,6 +46,7 @@ export function ExpenseForm({ expense }: { expense?: ExpenseView }) {
     if (amountCents === null) return setError(badAmount);
     if (!categoryId || !fundId) return setError(t('Choose a category and a fund'));
     if (isFamily && !payee) return setError(t('Choose who will be paid'));
+    if (isWelfare && !beneficiary) return setError(t('Choose the member this support is for'));
     const body = {
       amountCents,
       categoryId,
@@ -51,6 +54,7 @@ export function ExpenseForm({ expense }: { expense?: ExpenseView }) {
       expenseOn,
       payeeName: isFamily ? payee!.fullName : payeeName,
       payeePersonId: isFamily ? payee!.id : null,
+      beneficiaryPersonId: isWelfare ? beneficiary!.id : null,
       description,
     };
     return run(async () => {
@@ -92,6 +96,20 @@ export function ExpenseForm({ expense }: { expense?: ExpenseView }) {
             <PersonPicker label={t('Who will be paid?')} value={payee} onChange={setPayee} />
           ) : (
             <TextField label={t('Who will be paid?')} hint={t('A shop, hospital or person')} maxLength={120} value={payeeName} onChange={setPayeeName} />
+          )}
+          <CheckField
+            label={t('This is welfare support for a member')}
+            help={t('Only active members can receive it. This is checked again when it is approved and paid.')}
+            checked={isWelfare}
+            onChange={setWelfare}
+          />
+          {isWelfare && (
+            <PersonPicker
+              label={t('Which member is it for?')}
+              value={beneficiary}
+              onChange={setBeneficiary}
+              allow={(person) => person.membershipStatus === 'ACTIVE' && !person.isDeceased}
+            />
           )}
           <TextAreaField label={t('What is it for?')} maxLength={1000} value={description} onChange={setDescription} />
           <DocumentField label={t('Receipt or quotation')} optional hint={t('A photo or PDF. You can also add it later.')} onChange={setReceipt} />

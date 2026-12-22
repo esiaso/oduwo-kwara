@@ -189,6 +189,35 @@ export function SelectField<T extends string>({ label, hint, optional, value, op
   );
 }
 
+/** Switches between two or three views of the same page. */
+export function Tabs<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="no-print flex gap-1 rounded-xl border border-line bg-card p-1">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className="min-h-11 flex-1 rounded-lg px-3 font-semibold hover:bg-brand-tint aria-pressed:bg-brand aria-pressed:text-white"
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Large tappable choices, for when there are only a few. */
 export function Choices<T extends string>({
   label,

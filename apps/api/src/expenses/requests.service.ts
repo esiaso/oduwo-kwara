@@ -359,7 +359,7 @@ function fromExpense(row: ExpenseRow): MoneyRequest {
     id: row.id,
     refNo: row.refNo,
     title: `${row.category.name}: ${row.payeeName}`,
-    detail: row.description,
+    detail: row.beneficiary ? `Welfare support for ${row.beneficiary.person.fullName}. ${row.description}` : row.description,
     amountCents: cents(row.amountCents),
     funds: [fundView(row.fund)],
     status: row.status,

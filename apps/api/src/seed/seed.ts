@@ -10,6 +10,7 @@ import { MembershipsService } from '../memberships/memberships.service.js';
 import { PeopleService } from '../people/people.service.js';
 import { addSampleEducation } from './add-sample-education.js';
 import { addSampleMoney } from './add-sample-money.js';
+import { addSampleWellbeing } from './add-sample-wellbeing.js';
 import { SAMPLE_FAMILY } from './sample-family.js';
 
 /** For trying the system out. Never use these accounts with real people's details. */
@@ -41,13 +42,13 @@ const families = app.get(FamilyService);
 
 try {
   if (process.env.NODE_ENV === 'production') throw new Error('Sample data is not for a live system.');
-  if (await isOlderSample()) {
-    await addEducation();
-    console.log('Added sample schools, school records and bursaries to the sample family that was already here.');
+  if (await findSample()) {
+    const added = await addWhatIsNew();
+    console.log(added.length > 0 ? `Added to the sample family that was already here: ${added.join(', ')}.` : 'The sample family is already complete.');
   } else {
     if ((await prisma.person.count()) > 0) throw new Error('There are already people here. Sample data needs an empty database.');
     await addEverything();
-    console.log(`Added ${SAMPLE_FAMILY.length} invented people, two years of payments, some students, and these logins, all with the password "${PASSWORD}":`);
+    console.log(`Added ${SAMPLE_FAMILY.length} invented people, two years of payments, some students, welfare and events, and these logins, all with the password "${PASSWORD}":`);
     for (const user of SAMPLE_USERS) console.log(`  ${user.email.padEnd(24)} ${user.roles.join(', ')}`);
   }
 } catch (error) {
@@ -57,19 +58,43 @@ try {
   await app.close();
 }
 
-/** The sample family from before there were school records. Finds everyone again by their invented name. */
-async function isOlderSample(): Promise<boolean> {
-  const [everyone, users, schools] = await Promise.all([
+/** Finds a sample family that was added earlier, by the invented names. */
+async function findSample(): Promise<boolean> {
+  const [everyone, users] = await Promise.all([
     prisma.person.findMany({ select: { id: true, fullName: true } }),
     prisma.user.findMany({ where: { email: { in: SAMPLE_USERS.map((user) => user.email) } } }),
-    prisma.school.count(),
   ]);
-  if (schools > 0 || users.length < SAMPLE_USERS.length) return false;
+  if (users.length < SAMPLE_USERS.length) return false;
   const byName = new Map(everyone.map((person) => [person.fullName, person.id]));
   if (!SAMPLE_FAMILY.every((sample) => byName.has(sample.name))) return false;
   for (const sample of SAMPLE_FAMILY) ids.set(sample.key, byName.get(sample.name)!);
   for (const user of users) userIds.set(user.email!, user.id);
   return true;
+}
+
+/** Fills in the parts that did not exist yet when the sample was added, and leaves everything else alone. */
+async function addWhatIsNew(): Promise<string[]> {
+  const added: string[] = [];
+  if ((await prisma.school.count()) === 0) {
+    await addEducation();
+    added.push('schools, school records and bursaries');
+  }
+  const [cases, checkIns, events] = await Promise.all([prisma.welfareCase.count(), prisma.checkInPlan.count(), prisma.event.count()]);
+  if (cases + checkIns + events === 0) {
+    await addWellbeing();
+    added.push('welfare cases, check-ins, a skills directory, events and announcements');
+  }
+  return added;
+}
+
+async function addWellbeing() {
+  await addSampleWellbeing(app, (key) => ids.get(key)!, {
+    clerk: actorFor('clerk@example.com'),
+    treasurer: actorFor('treasurer@example.com'),
+    member: actorFor('member@example.com'),
+    committee: actorFor('committee@example.com'),
+    committee2: actorFor('committee2@example.com'),
+  });
 }
 
 async function addEducation() {
@@ -154,4 +179,5 @@ async function addEverything() {
     committee: ['committee@example.com', 'committee2@example.com'].map(actorFor),
   });
   await addEducation();
+  await addWellbeing();
 }

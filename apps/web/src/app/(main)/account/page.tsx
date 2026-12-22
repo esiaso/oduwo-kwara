@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMe } from '@/components/me';
+import { MessageChoicesForm } from '@/components/message-choices';
 import { signOut } from '@/components/shell';
 import { ActionForm, Badge, Card, Notice, PageTitle, TextField } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -56,6 +57,11 @@ export default function AccountPage() {
             </>
           )}
         </Card>
+        {me.personId && (
+          <Card title={t('Reminders by SMS and email')}>
+            <MessageChoicesForm path="/messages/choices" />
+          </Card>
+        )}
         <Card title={t('Change password')}>
           {saved && (
             <div className="mb-4">

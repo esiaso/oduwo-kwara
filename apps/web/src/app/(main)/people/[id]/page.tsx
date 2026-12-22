@@ -41,7 +41,7 @@ type Open =
 export default function ProfilePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { has } = useMe();
+  const { me, has, isClerk } = useMe();
   const { data: person, error, reload } = useApi<PersonProfile>(`/people/${id}`);
   const [open, setOpen] = useState<Open | null>(null);
   const { busy, error: actionError, run } = useAction();
@@ -93,6 +93,16 @@ export default function ProfilePage() {
         {person.canSeeSchool && (
           <Link href={`/school/${id}`} className="btn btn-plain">
             {t('School')}
+          </Link>
+        )}
+        {isClerk && details?.membership && (
+          <Link href={`/welfare/members/${id}`} className="btn btn-plain">
+            {t('Welfare')}
+          </Link>
+        )}
+        {(isClerk || me.personId === id) && !person.isDeceased && !person.isArchived && (person.age ?? 18) >= 18 && (
+          <Link href={`/directory/${id}`} className="btn btn-plain">
+            {t('Skills directory')}
           </Link>
         )}
         {canChange && (

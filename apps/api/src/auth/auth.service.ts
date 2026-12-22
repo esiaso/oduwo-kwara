@@ -92,7 +92,10 @@ export class AuthService {
 
   async me(actor: Actor): Promise<Me> {
     const [user, settings] = await Promise.all([
-      this.prisma.user.findUniqueOrThrow({ where: { id: actor.userId } }),
+      this.prisma.user.findUniqueOrThrow({
+        where: { id: actor.userId },
+        include: { _count: { select: { casesAssigned: { where: { status: 'OPEN' } }, checkInsAssigned: { where: { endedOn: null } } } } },
+      }),
       this.settings.values(),
     ]);
     return {
@@ -103,6 +106,7 @@ export class AuthService {
       stage: actor.stage,
       twoFactorEnabled: user.twoFactorEnabledAt !== null,
       familyName: String(settings['family.name']),
+      helpsMembers: user._count.casesAssigned + user._count.checkInsAssigned > 0,
     };
   }
 

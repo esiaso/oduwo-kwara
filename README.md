@@ -1,7 +1,8 @@
 # Family registry
 
 A private register of the family: people, marriages, membership, the family tree, contributions, appeals,
-expenses, school records and bursaries. Phases 1 to 3 of the Family Registry, Contributions and Welfare System.
+expenses, school records, bursaries, welfare, events, reminders and reports. All four phases of the Family Registry,
+Contributions and Welfare System.
 
 | Folder | What it is |
 |---|---|
@@ -38,8 +39,8 @@ To stop: `docker compose down`. To also erase all the data: `docker compose down
 
 1. Take a backup first if there is anything you want to keep: `scripts/backup.sh`
 2. `docker compose up --build -d`. The new tables are added to your existing database, and nothing is lost.
-3. If you are trying it out with the sample family from Phase 2, run the command in step 4 above again.
-   It adds sample schools, students and bursaries to the family that is already there.
+3. If you are trying it out with the sample family from Phase 2 or 3, run the command in step 4 above again.
+   It adds only what is missing, such as sample welfare cases and events, to the family that is already there.
 
 The sample from Phase 1 has no payments, so it cannot be added to. Start again with `docker compose down --volumes`,
 then steps 3 and 4 above. **This erases everything in the system.**
@@ -59,11 +60,12 @@ Use a fresh, empty system: no sample family.
    **Money, Contributions**. No one owes anything until a year is opened.
 7. As the clerk, add the schools under **School records, Schools and levels**, then update each student for the year.
    A student with a school record is excused from that year's contributions.
+8. Choose how reminders are sent. See "Reminders by SMS and email" below.
 
 If an administrator is locked out, the same command gives them a new link.
 
 This set-up runs on one computer and can be opened only from that computer. Do not put it on the
-internet yet: hosting with HTTPS is part of a later phase.
+internet as it is: choose a host with HTTPS first, and register with the Data Protection Commissioner if you need to.
 
 ## Run it without Docker
 
@@ -106,6 +108,39 @@ API documentation: http://localhost:4000/api/docs
 - A treasurer who approved a bursary cannot pay it. Every payment needs proof, and the total can never pass the award.
 - What the family writes about its situation is read only by clerks, the committee, administrators and auditors. The scores are hidden from
   the family and the clerks.
+
+## Who sees welfare records
+
+- Cases, needs and notes are read by administrators, clerks and the case's contact person. The activity log says that
+  something changed, but never what was written.
+- Only active members can get support. This is checked when a case is opened, whenever support is recorded, and when money
+  for a member is asked for, approved and paid. If the membership lapses, support stops and the history is kept.
+- The skills directory lists only adults who agreed. They choose whether to show their contacts.
+
+## Reminders by SMS and email
+
+Until you connect a service, reminders only appear under **More, Messages** and nobody receives them.
+Fill in either or both in `.env`, then run `docker compose up -d`:
+
+- **Email:** `SMTP_URL` and `MAIL_FROM`, from any email account that offers SMTP.
+- **SMS:** `SMS_USERNAME` and `SMS_API_KEY` from an [Africa's Talking](https://africastalking.com) account.
+  Each SMS costs money. `SMS_SENDER_ID` is optional, and has to be registered with them first.
+
+The system looks for reminders every hour from 8 in the morning to 6 in the evening, Kenyan time. It writes about:
+
+| Reminder | Who gets it |
+|---|---|
+| Birthday | The member, on the day |
+| Contributions | Members who owe, 7 days before the due date, then once a month while it is late |
+| School update | The student, or a child's parents, once a month and at most three times a year |
+| Meeting or event | All members, from 2 days before it, and again if it moves or is cancelled |
+
+Children, people who have died, and people with no consent on record never get any. Turn each kind on or off, and change
+the days, under **Family settings, Messages**. Each person chooses what they receive under **My account**, or from the link at
+the end of every message. That link uses `WEB_ORIGIN`, so it works on other people's phones only once the system has
+a public address. Do not connect a service before then.
+
+To use another SMS company, write a sender for it in `apps/api/src/messages/senders.ts`.
 
 ## Tests
 

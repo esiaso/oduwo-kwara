@@ -70,7 +70,7 @@ export class CheckInsService {
     });
   }
 
-  /** Members who are elderly, widowed, orphaned or unwell, and whom nobody is checking on for that reason. */
+  /** Members who are elderly, widowed, orphaned or unwell, and whom nobody is checking on yet. */
   async suggestions(actor: Actor): Promise<CheckInSuggestion[]> {
     const [family, settings, plans, ill] = await Promise.all([
       this.family.snapshot(),
@@ -86,16 +86,15 @@ export class CheckInsService {
         select: { personId: true },
       }),
     ]);
-    const planned = new Set(plans.map((plan) => `${plan.membership.personId}:${plan.reason}`));
+    const planned = new Set(plans.map((plan) => plan.membership.personId));
     const unwell = new Set(ill.map((member) => member.personId));
     const elderlyFrom = Number(settings['welfare.elderlyAge']);
     return family.people
-      .filter((person) => person.membership?.status === 'ACTIVE' && !person.isDeceased && !person.archivedAt)
-      .flatMap((person) =>
-        reasonsFor(family, person, elderlyFrom, unwell)
-          .filter((reason) => !planned.has(`${person.id}:${reason}`))
-          .map((reason) => ({ person: family.brief(actor, person.id), age: ageOf(person), reason })),
-      )
+      .filter((person) => person.membership?.status === 'ACTIVE' && !person.isDeceased && !person.archivedAt && !planned.has(person.id))
+      .flatMap((person) => {
+        const reason = reasonFor(family, person, elderlyFrom, unwell);
+        return reason ? [{ person: family.brief(actor, person.id), age: ageOf(person), reason }] : [];
+      })
       .sort((a, b) => a.reason.localeCompare(b.reason) || a.person.fullName.localeCompare(b.person.fullName));
   }
 
@@ -259,17 +258,14 @@ export class CheckInsService {
   }
 }
 
-function reasonsFor(family: FamilySnapshot, person: FamilyPerson, elderlyFrom: number, unwell: Set<string>): CheckInReason[] {
-  const age = ageOf(person);
+/** The most pressing reason, when there are several. */
+function reasonFor(family: FamilySnapshot, person: FamilyPerson, elderlyFrom: number, unwell: Set<string>): CheckInReason | null {
+  if (unwell.has(person.id)) return 'UNWELL';
+  if (family.isMinor(person) && orphanStatus(family, person.id) !== 'NONE') return 'ORPHANED';
   const marriages = family.marriagesOf(person.id);
-  const isWidowed = marriages.some((marriage) => marriage.status === 'WIDOWED') && !marriages.some((marriage) => marriage.status === 'MARRIED');
-  const isOrphan = family.isMinor(person) && orphanStatus(family, person.id) !== 'NONE';
-  return [
-    ...(age !== null && age >= elderlyFrom ? ['ELDERLY' as const] : []),
-    ...(isWidowed ? ['WIDOWED' as const] : []),
-    ...(isOrphan ? ['ORPHANED' as const] : []),
-    ...(unwell.has(person.id) ? ['UNWELL' as const] : []),
-  ];
+  if (marriages.some((marriage) => marriage.status === 'WIDOWED') && !marriages.some((marriage) => marriage.status === 'MARRIED')) return 'WIDOWED';
+  const age = ageOf(person);
+  return age !== null && age >= elderlyFrom ? 'ELDERLY' : null;
 }
 
 function visibleTo(actor: Actor): Prisma.CheckInPlanWhereInput {

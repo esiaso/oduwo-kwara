@@ -51,6 +51,8 @@ export interface Me {
   stage: 'ENROL_TWO_FACTOR' | 'VERIFY_TWO_FACTOR' | 'FULL';
   twoFactorEnabled: boolean;
   familyName: string;
+  /** Is the contact person for a welfare case, or was asked to check in on someone */
+  helpsMembers: boolean;
 }
 
 export interface PersonBrief {

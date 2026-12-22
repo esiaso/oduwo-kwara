@@ -166,8 +166,11 @@ describe('check-ins', () => {
   it('stops when the member dies, and suggests the widow', async () => {
     await as.clerk.put(`/api/people/${id.old}/death`).send({ deathDate: day(0) }).expect(204);
     expect(await plans(as.helper)).toEqual([]);
-    const found = (await suggestions()).map((entry) => `${entry.person.fullName} ${entry.reason}`);
-    expect(found).toEqual(['Widow Woman UNWELL', 'Widow Woman WIDOWED']);
+    const found = async () => (await suggestions()).map((entry) => `${entry.person.fullName} ${entry.reason}`);
+    expect(await found()).toEqual(['Widow Woman UNWELL']);
+    const { needs }: MemberWelfare = (await as.clerk.get(`/api/welfare/members/${id.widow}`).expect(200)).body;
+    await as.clerk.post(`/api/welfare/needs/${needs[0]!.id}/end`).expect(204);
+    expect(await found()).toEqual(['Widow Woman WIDOWED']);
     const record: MemberWelfare = (await as.clerk.get(`/api/welfare/members/${id.old}`).expect(200)).body;
     expect(record).toMatchObject({ blocked: expect.stringContaining('has died'), cases: [{}], plans: [{ checkIns: [{}, {}] }] });
   });

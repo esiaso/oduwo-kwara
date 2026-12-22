@@ -1,11 +1,12 @@
 'use client';
 
-import type { ContributionState, ContributionStatusPage, ContributionYear, FundStanding, TreeData } from '@family/shared';
+import type { ContributionState, ContributionStatusPage, ContributionYear, FundStanding } from '@family/shared';
 import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { useMe } from '@/components/me';
 import { Avatar } from '@/components/person';
 import { ReasonDialog } from '@/components/profile-dialogs';
+import { ScopeFields } from '@/components/scope-fields';
 import { ActionForm, Badge, Card, Dialog, ErrorNotice, Loading, Notice, PageTitle, Pager, SelectField, TextField } from '@/components/ui';
 import { api, query } from '@/lib/api';
 import { contributionStateLabels, frequencyLabels, showDate, todayIso } from '@/lib/labels';
@@ -43,7 +44,6 @@ function Contributions() {
   const status = useApi<ContributionStatusPage>(
     year?.isOpen ? `/contributions/status${query({ ...values, year: year.year, page })}` : null,
   );
-  const { data: tree } = useApi<TreeData>('/tree');
   const [asking, setAsking] = useState<'open' | 'undo' | null>(null);
   if (yearsError) return <ErrorNotice error={yearsError} />;
   if (!years || !year) return <Loading />;
@@ -114,26 +114,7 @@ function Contributions() {
                   onChange={(fund) => change({ fund })}
                   options={[{ value: '', label: t('General Fund') }, { value: 'EDUCATION', label: t('Education Fund') }]}
                 />
-                <SelectField
-                  label={t('Branch')}
-                  value={values.branch}
-                  onChange={(branch) => change({ branch })}
-                  options={[
-                    { value: '', label: t('All branches') },
-                    ...(tree?.branches ?? []).map((branch) => ({ value: branch.id, label: branch.name })),
-                  ]}
-                />
-                <SelectField
-                  label={t('Generation')}
-                  value={values.generation}
-                  onChange={(generation) => change({ generation })}
-                  options={[
-                    { value: '', label: t('All generations') },
-                    ...[...new Set((tree?.people ?? []).flatMap((person) => person.generation ?? []))]
-                      .sort((a, b) => a - b)
-                      .map((value) => ({ value: String(value), label: String(value) })),
-                  ]}
-                />
+                <ScopeFields values={values} change={change} />
               </div>
             </details>
             <TextField label={t('Search by name or number')} type="search" optional value={search} onChange={setSearch} />

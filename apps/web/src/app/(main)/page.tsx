@@ -3,6 +3,7 @@
 import type { HomeSummary, NoticeView } from '@family/shared';
 import Link from 'next/link';
 import { useState } from 'react';
+import { Announcement, EventRow } from '@/components/events';
 import { useMe } from '@/components/me';
 import { Card, ErrorNotice, Loading, PageTitle } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -102,7 +103,7 @@ export default function HomePage() {
 
         <Notices />
 
-        {has('ADMIN', 'CLERK', 'TREASURER', 'COMMITTEE') && (
+        {(has('ADMIN', 'CLERK', 'TREASURER', 'COMMITTEE') || data.tasks.length > 0) && (
           <Card title={t('Waiting for you')}>
             {data.tasks.length === 0 ? (
               <p className="text-soft">{t('Nothing needs your attention.')}</p>
@@ -118,6 +119,30 @@ export default function HomePage() {
                 ))}
               </ul>
             )}
+          </Card>
+        )}
+
+        {data.announcements.length > 0 && (
+          <Card title={t('Announcements')}>
+            <ul className="divide-y divide-line">
+              {data.announcements.map((item) => (
+                <li key={item.id} className="py-2.5 first:pt-0">
+                  <Announcement item={item} />
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+
+        {data.events.length > 0 && (
+          <Card title={t('Coming up')}>
+            <ul className="divide-y divide-line">
+              {data.events.map((event) => (
+                <li key={event.id}>
+                  <EventRow event={event} />
+                </li>
+              ))}
+            </ul>
           </Card>
         )}
 

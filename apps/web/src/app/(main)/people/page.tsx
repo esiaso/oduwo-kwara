@@ -1,10 +1,11 @@
 'use client';
 
-import type { Page, PersonListItem, TreeData } from '@family/shared';
+import type { Page, PersonListItem } from '@family/shared';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { useMe } from '@/components/me';
 import { PersonRow } from '@/components/person';
+import { ScopeFields } from '@/components/scope-fields';
 import { Card, ErrorNotice, Loading, Notice, Pager, PageTitle, SelectField, TextField } from '@/components/ui';
 import { query } from '@/lib/api';
 import { generationLabel } from '@/lib/labels';
@@ -24,7 +25,6 @@ function PeopleList() {
   const { isClerk } = useMe();
   const { values, page, change, search, setSearch } = useFilters('/people', FILTERS);
   const { data, error, loading } = useApi<Page<PersonListItem>>(`/people${query({ ...values, page })}`);
-  const { data: tree } = useApi<TreeData>('/tree');
 
   const filtering = [values.branch, values.generation, values.membership, values.life, values.show].filter(Boolean).length;
 
@@ -44,26 +44,7 @@ function PeopleList() {
             {filtering > 0 ? t('Filters ({n} on)', { n: filtering }) : t('Filters')}
           </summary>
           <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2">
-            <SelectField
-              label={t('Branch')}
-              value={values.branch}
-              onChange={(branch) => change({ branch })}
-              options={[
-                { value: '', label: t('All branches') },
-                ...(tree?.branches ?? []).map((branch) => ({ value: branch.id, label: branch.name })),
-              ]}
-            />
-            <SelectField
-              label={t('Generation')}
-              value={values.generation}
-              onChange={(generation) => change({ generation })}
-              options={[
-                { value: '', label: t('All generations') },
-                ...[...new Set((tree?.people ?? []).flatMap((person) => person.generation ?? []))]
-                  .sort((a, b) => a - b)
-                  .map((value) => ({ value: String(value), label: String(value) })),
-              ]}
-            />
+            <ScopeFields values={values} change={change} />
             <SelectField
               label={t('Membership')}
               value={values.membership}

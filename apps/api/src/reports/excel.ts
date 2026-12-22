@@ -1,7 +1,8 @@
 import type { ReportCell, ReportTable, ReportView } from '@family/shared';
 import writeXlsxFile, { type CellObject, type Row, type Sheet } from 'write-excel-file/node';
-import { formatDate, parseDate, today } from '../common/dates.js';
+import { parseDate, today } from '../common/dates.js';
 
+const dates = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const FORMATS = { money: '#,##0.00', date: 'd mmm yyyy' };
 
 /** One sheet for each table. Amounts and dates are real numbers and dates, so they can be added up and sorted. */
@@ -11,7 +12,7 @@ export async function reportToExcel(report: ReportView, familyName: string): Pro
     const { columns } = table;
     const heading: Row[] = [
       [{ value: `${familyName}: ${report.title}`, fontWeight: 'bold', fontSize: 14 }],
-      [`${report.scope}. Made on ${formatDate(today())}.`],
+      [`${report.scope}. Made on ${dates.format(today())}.`],
       ...report.notes.map((note): Row => [note]),
       ...(table.title ? [[{ value: table.title, fontWeight: 'bold' as const }]] : []),
       [],

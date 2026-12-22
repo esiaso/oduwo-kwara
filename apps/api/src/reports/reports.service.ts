@@ -32,6 +32,8 @@ export const REPORT_TITLES: Record<ReportKind, string> = {
   ANNUAL: 'Annual family report',
 };
 
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 const MEMBERSHIP = { ACTIVE: 'Active', SUSPENDED: 'Suspended', ENDED: 'Ended' } as const;
 const PAID: Record<ContributionState, string> = { PAID: 'Paid', PART: 'Part paid', UNPAID: 'Not paid', EXEMPT: 'Exempt' };
 const INCOME: Record<IncomeKind, string> = { OPENING_BALANCE: 'Opening balance', INTEREST: 'Bank interest', OTHER: 'Other income' };
@@ -246,10 +248,10 @@ export class ReportsService {
         table(
           [text('Item'), amount('Money in'), amount('Money out'), amount('Balance')],
           [
-            [`Balance on ${formatDate(from)}`, null, null, opening],
+            [`Balance on ${DAY.format(from)}`, null, null, opening],
             ...sorted.map(([label, line]): ReportCell[] => [label, line.in || null, line.out || null, null]),
           ],
-          [`Balance on ${formatDate(until)}`, moneyIn, moneyOut, opening + moneyIn - moneyOut],
+          [`Balance on ${DAY.format(until)}`, moneyIn, moneyOut, opening + moneyIn - moneyOut],
           fund.name,
         ),
       ];

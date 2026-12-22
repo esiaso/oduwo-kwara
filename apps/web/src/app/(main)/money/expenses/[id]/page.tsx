@@ -51,6 +51,14 @@ export default function ExpensePage() {
               ),
             ],
             [
+              t('Welfare support for'),
+              expense.beneficiary && (
+                <Link href={`/people/${expense.beneficiary.id}`} className="link">
+                  {expense.beneficiary.fullName}
+                </Link>
+              ),
+            ],
+            [
               t('Paid'),
               expense.paidOn &&
                 [showDate(expense.paidOn), paymentMethodLabels[expense.paidMethod!], expense.paidReference, t('by {name}', { name: expense.paidBy ?? '' })]

@@ -65,7 +65,7 @@ export class DashboardService {
     const [studentsNeedingSupport, overdueCheckIns, casesToFollowUp] = await Promise.all([
       this.prisma.schoolRecord.count({ where: { year, needsSupport: true, ...membership } }),
       this.checkIns.countOverdue(membership),
-      this.cases.countDue(actor),
+      this.cases.countDue(actor, false, membership),
     ]);
     return {
       total: people.length,

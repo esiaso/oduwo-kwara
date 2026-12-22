@@ -105,9 +105,9 @@ export class CasesService {
   }
 
   /** Open cases whose follow-up date has come. For clerks, everyone's; for others, their own. */
-  countDue(actor: Actor, onlyOwn = false): Promise<number> {
+  countDue(actor: Actor, onlyOwn = false, where: Prisma.WelfareCaseWhereInput = {}): Promise<number> {
     return this.prisma.welfareCase.count({
-      where: { ...(onlyOwn ? { contactId: actor.userId } : visibleTo(actor)), status: 'OPEN', followUpOn: { lte: today() } },
+      where: { ...where, ...(onlyOwn ? { contactId: actor.userId } : visibleTo(actor)), status: 'OPEN', followUpOn: { lte: today() } },
     });
   }
 
