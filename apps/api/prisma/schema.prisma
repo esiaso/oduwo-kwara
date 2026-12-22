@@ -1,6 +1,6 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
   moduleFormat = "esm"
 }
 
@@ -118,19 +118,22 @@ model Person {
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
-  photo          StoredFile?    @relation(fields: [photoFileId], references: [id])
-  parentLinks    ParentChild[]  @relation("child")
-  childLinks     ParentChild[]  @relation("parent")
-  marriagesA     Marriage[]     @relation("partnerA")
-  marriagesB     Marriage[]     @relation("partnerB")
-  membership     Membership?
-  user           User?
-  consents       Consent[]      @relation("consentFor")
-  consentsGiven  Consent[]      @relation("consentBy")
-  nextOfKin      NextOfKin[]
-  skills         PersonSkill[]
-  flags          ReviewFlag[]   @relation("flagPerson")
-  flagsAsOther   ReviewFlag[]   @relation("flagOther")
+  photo         StoredFile?   @relation(fields: [photoFileId], references: [id])
+  parentLinks   ParentChild[] @relation("child")
+  childLinks    ParentChild[] @relation("parent")
+  marriagesA    Marriage[]    @relation("partnerA")
+  marriagesB    Marriage[]    @relation("partnerB")
+  membership    Membership?
+  user          User?
+  consents      Consent[]     @relation("consentFor")
+  consentsGiven Consent[]     @relation("consentBy")
+  nextOfKin     NextOfKin[]
+  skills        PersonSkill[]
+  flags         ReviewFlag[]  @relation("flagPerson")
+  flagsAsOther  ReviewFlag[]  @relation("flagOther")
+
+  paymentsMade     Payment[]
+  expensesReceived Expense[]
 
   @@index([idNumberHash])
   @@map("persons")
@@ -155,15 +158,15 @@ model ParentChild {
 }
 
 model Marriage {
-  id        String         @id @default(uuid(7)) @db.Uuid
-  partnerAId String        @map("partner_a_id") @db.Uuid
-  partnerBId String        @map("partner_b_id") @db.Uuid
-  type      MarriageType
-  status    MarriageStatus @default(MARRIED)
-  startDate DateTime?      @map("start_date") @db.Date
-  endDate   DateTime?      @map("end_date") @db.Date
-  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  id         String         @id @default(uuid(7)) @db.Uuid
+  partnerAId String         @map("partner_a_id") @db.Uuid
+  partnerBId String         @map("partner_b_id") @db.Uuid
+  type       MarriageType
+  status     MarriageStatus @default(MARRIED)
+  startDate  DateTime?      @map("start_date") @db.Date
+  endDate    DateTime?      @map("end_date") @db.Date
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
   partnerA Person        @relation("partnerA", fields: [partnerAId], references: [id], onDelete: Restrict)
   partnerB Person        @relation("partnerB", fields: [partnerBId], references: [id], onDelete: Restrict)
@@ -187,6 +190,11 @@ model Membership {
   person Person            @relation(fields: [personId], references: [id], onDelete: Restrict)
   events MembershipEvent[]
 
+  charges     Charge[]
+  exemptions  Exemption[]
+  allocations PaymentAllocation[]
+  appeals     Appeal[]
+
   @@map("memberships")
 }
 
@@ -209,15 +217,15 @@ model MembershipEvent {
 }
 
 model Consent {
-  id           String          @id @default(uuid(7)) @db.Uuid
-  personId     String          @map("person_id") @db.Uuid
-  givenById    String          @map("given_by_id") @db.Uuid
-  capacity     ConsentCapacity
-  method       ConsentMethod
-  purpose      String
-  givenOn      DateTime        @map("given_on") @db.Date
-  withdrawnOn  DateTime?       @map("withdrawn_on") @db.Date
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  id          String          @id @default(uuid(7)) @db.Uuid
+  personId    String          @map("person_id") @db.Uuid
+  givenById   String          @map("given_by_id") @db.Uuid
+  capacity    ConsentCapacity
+  method      ConsentMethod
+  purpose     String
+  givenOn     DateTime        @map("given_on") @db.Date
+  withdrawnOn DateTime?       @map("withdrawn_on") @db.Date
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
 
   person  Person @relation("consentFor", fields: [personId], references: [id], onDelete: Restrict)
   givenBy Person @relation("consentBy", fields: [givenById], references: [id], onDelete: Restrict)
@@ -336,6 +344,18 @@ model User {
   settings         PolicySetting[]
   files            StoredFile[]
 
+  exemptionsGranted  Exemption[]        @relation("exemptionCreatedBy")
+  exemptionsEnded    Exemption[]        @relation("exemptionRevokedBy")
+  yearsOpened        ContributionRule[]
+  paymentsRecorded   Payment[]
+  incomeRecorded     OtherIncome[]
+  appealsCreated     Appeal[]
+  expensesRequested  Expense[]          @relation("expenseRequestedBy")
+  expensesPaid       Expense[]          @relation("expensePaidBy")
+  transfersRequested FundTransfer[]
+  reversalsRequested Reversal[]
+  approvals          Approval[]
+
   @@map("users")
 }
 
@@ -403,6 +423,8 @@ model StoredFile {
   uploadedBy User?   @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
   person     Person?
 
+  expense Expense?
+
   @@map("files")
 }
 
@@ -426,4 +448,400 @@ model AuditLog {
   @@index([at])
   @@index([userId])
   @@map("audit_log")
+}
+
+// Money -----------------------------------------------------------------------
+// Every amount is whole cents. Balances and arrears are always calculated from
+// these records and never stored.
+
+enum FundKind {
+  GENERAL
+  EDUCATION
+  APPEAL
+}
+
+enum PaymentMethod {
+  MPESA
+  BANK
+  CASH
+}
+
+enum ContributionFrequency {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum ExemptionReason {
+  IN_SCHOOL
+  HARDSHIP
+  OTHER
+}
+
+enum IncomeKind {
+  OPENING_BALANCE
+  INTEREST
+  OTHER
+}
+
+enum AppealKind {
+  MEDICAL
+  FUNERAL
+  OTHER
+}
+
+enum ExpenseStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  PAID
+}
+
+enum RequestStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum Decision {
+  APPROVE
+  REJECT
+}
+
+enum LedgerKind {
+  CONTRIBUTION
+  INCOME
+  EXPENSE
+  TRANSFER
+  REVERSAL
+}
+
+model Fund {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  code      String   @unique
+  name      String
+  kind      FundKind
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  rules        ContributionRule[]
+  charges      Charge[]
+  exemptions   Exemption[]
+  allocations  PaymentAllocation[]
+  income       OtherIncome[]
+  appeal       Appeal?
+  budgets      BudgetLine[]
+  expenses     Expense[]
+  transfersOut FundTransfer[]      @relation("fromFund")
+  transfersIn  FundTransfer[]      @relation("toFund")
+  ledger       LedgerEntry[]
+
+  @@map("funds")
+}
+
+/// What one fund asks for in one financial year. Copied from the settings when
+/// the year is opened, so later changes do not alter it.
+model ContributionRule {
+  id            String                @id @default(uuid(7)) @db.Uuid
+  fundId        String                @map("fund_id") @db.Uuid
+  year          Int
+  startsOn      DateTime              @map("starts_on") @db.Date
+  amountCents   BigInt                @map("amount_cents")
+  frequency     ContributionFrequency
+  dueOn         DateTime              @map("due_on") @db.Date
+  minimumAge    Int                   @map("minimum_age")
+  exemptFromAge Int                   @map("exempt_from_age")
+  openedById    String                @map("opened_by_id") @db.Uuid
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz
+
+  fund     Fund @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  openedBy User @relation(fields: [openedById], references: [id], onDelete: Restrict)
+
+  @@unique([fundId, year])
+  @@map("contribution_rules")
+}
+
+model Charge {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  membershipId String   @map("membership_id") @db.Uuid
+  fundId       String   @map("fund_id") @db.Uuid
+  year         Int
+  /// The month or quarter within the year; 1 when paid yearly
+  period       Int
+  amountCents  BigInt   @map("amount_cents")
+  dueOn        DateTime @map("due_on") @db.Date
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  fund       Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+
+  @@unique([membershipId, fundId, year, period])
+  @@index([year, fundId])
+  @@map("charges")
+}
+
+/// Excuses a member from one year's charges. No fund means both.
+model Exemption {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  membershipId String          @map("membership_id") @db.Uuid
+  fundId       String?         @map("fund_id") @db.Uuid
+  year         Int
+  reason       ExemptionReason
+  note         String?
+  createdById  String          @map("created_by_id") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  revokedAt    DateTime?       @map("revoked_at") @db.Timestamptz
+  revokedById  String?         @map("revoked_by_id") @db.Uuid
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  fund       Fund?      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  createdBy  User       @relation("exemptionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy  User?      @relation("exemptionRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@index([year])
+  @@map("exemptions")
+}
+
+/// Money received. Only reversedAt ever changes, when a reversal is approved.
+model Payment {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  receiptNo     String        @unique @map("receipt_no")
+  paidOn        DateTime      @map("paid_on") @db.Date
+  amountCents   BigInt        @map("amount_cents")
+  method        PaymentMethod
+  /// Capitals without spaces, so the same code typed twice is recognised
+  reference     String?
+  /// Where the record came from. Automatic M-Pesa entries will use another value.
+  source        String        @default("MANUAL")
+  payerPersonId String?       @map("payer_person_id") @db.Uuid
+  payerName     String?       @map("payer_name")
+  note          String?
+  recordedById  String        @map("recorded_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  reversedAt    DateTime?     @map("reversed_at") @db.Timestamptz
+
+  payer       Person?             @relation(fields: [payerPersonId], references: [id], onDelete: Restrict)
+  recordedBy  User                @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  allocations PaymentAllocation[]
+  ledger      LedgerEntry[]
+  reversals   Reversal[]
+
+  @@index([paidOn])
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  id           String @id @default(uuid(7)) @db.Uuid
+  paymentId    String @map("payment_id") @db.Uuid
+  membershipId String @map("membership_id") @db.Uuid
+  fundId       String @map("fund_id") @db.Uuid
+  amountCents  BigInt @map("amount_cents")
+
+  payment    Payment    @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  fund       Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, membershipId, fundId])
+  @@index([membershipId])
+  @@map("payment_allocations")
+}
+
+model OtherIncome {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  fundId       String     @map("fund_id") @db.Uuid
+  kind         IncomeKind
+  amountCents  BigInt     @map("amount_cents")
+  receivedOn   DateTime   @map("received_on") @db.Date
+  description  String
+  recordedById String     @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  reversedAt   DateTime?  @map("reversed_at") @db.Timestamptz
+
+  fund       Fund          @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  recordedBy User          @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  ledger     LedgerEntry[]
+  reversals  Reversal[]
+
+  @@map("other_income")
+}
+
+/// A special collection with its own fund
+model Appeal {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  fundId        String     @unique @map("fund_id") @db.Uuid
+  kind          AppealKind
+  beneficiaryId String     @map("beneficiary_id") @db.Uuid
+  description   String
+  targetCents   BigInt     @map("target_cents")
+  closedAt      DateTime?  @map("closed_at") @db.Timestamptz
+  createdById   String     @map("created_by_id") @db.Uuid
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  fund        Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  beneficiary Membership @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  createdBy   User       @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@map("appeals")
+}
+
+model ExpenseCategory {
+  id       String  @id @default(uuid(7)) @db.Uuid
+  name     String  @unique
+  isActive Boolean @default(true) @map("is_active")
+
+  budgets  BudgetLine[]
+  expenses Expense[]
+
+  @@map("expense_categories")
+}
+
+model BudgetLine {
+  id          String @id @default(uuid(7)) @db.Uuid
+  categoryId  String @map("category_id") @db.Uuid
+  fundId      String @map("fund_id") @db.Uuid
+  year        Int
+  amountCents BigInt @map("amount_cents")
+
+  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  fund     Fund            @relation(fields: [fundId], references: [id], onDelete: Restrict)
+
+  @@unique([categoryId, fundId, year])
+  @@map("budget_lines")
+}
+
+model Expense {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  refNo           String         @unique @map("ref_no")
+  categoryId      String         @map("category_id") @db.Uuid
+  fundId          String         @map("fund_id") @db.Uuid
+  amountCents     BigInt         @map("amount_cents")
+  expenseOn       DateTime       @map("expense_on") @db.Date
+  payeeName       String         @map("payee_name")
+  /// Set when the money goes to someone in the family, to check who may approve
+  payeePersonId   String?        @map("payee_person_id") @db.Uuid
+  description     String
+  receiptFileId   String?        @unique @map("receipt_file_id") @db.Uuid
+  status          ExpenseStatus  @default(DRAFT)
+  /// Goes up each time it is changed after being submitted. Older approvals no longer count.
+  round           Int            @default(1)
+  approvalsNeeded Int            @default(0) @map("approvals_needed")
+  submittedAt     DateTime?      @map("submitted_at") @db.Timestamptz
+  requestedById   String         @map("requested_by_id") @db.Uuid
+  paidOn          DateTime?      @map("paid_on") @db.Date
+  paidMethod      PaymentMethod? @map("paid_method")
+  paidReference   String?        @map("paid_reference")
+  paidById        String?        @map("paid_by_id") @db.Uuid
+  reversedAt      DateTime?      @map("reversed_at") @db.Timestamptz
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  category    ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  fund        Fund            @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  payeePerson Person?         @relation(fields: [payeePersonId], references: [id], onDelete: Restrict)
+  receipt     StoredFile?     @relation(fields: [receiptFileId], references: [id], onDelete: Restrict)
+  requestedBy User            @relation("expenseRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  paidBy      User?           @relation("expensePaidBy", fields: [paidById], references: [id], onDelete: Restrict)
+  approvals   Approval[]
+  ledger      LedgerEntry[]
+  reversals   Reversal[]
+
+  @@index([status])
+  @@map("expenses")
+}
+
+model FundTransfer {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  refNo           String        @unique @map("ref_no")
+  fromFundId      String        @map("from_fund_id") @db.Uuid
+  toFundId        String        @map("to_fund_id") @db.Uuid
+  amountCents     BigInt        @map("amount_cents")
+  reason          String
+  status          RequestStatus @default(SUBMITTED)
+  approvalsNeeded Int           @map("approvals_needed")
+  requestedById   String        @map("requested_by_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  fromFund    Fund          @relation("fromFund", fields: [fromFundId], references: [id], onDelete: Restrict)
+  toFund      Fund          @relation("toFund", fields: [toFundId], references: [id], onDelete: Restrict)
+  requestedBy User          @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  approvals   Approval[]
+  ledger      LedgerEntry[]
+
+  @@map("fund_transfers")
+}
+
+/// Undoes one posted payment, income entry or paid expense with opposite entries.
+model Reversal {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  refNo         String        @unique @map("ref_no")
+  paymentId     String?       @map("payment_id") @db.Uuid
+  incomeId      String?       @map("income_id") @db.Uuid
+  expenseId     String?       @map("expense_id") @db.Uuid
+  reason        String
+  status        RequestStatus @default(SUBMITTED)
+  requestedById String        @map("requested_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  payment     Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  income      OtherIncome?  @relation(fields: [incomeId], references: [id], onDelete: Restrict)
+  expense     Expense?      @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  requestedBy User          @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  approvals   Approval[]
+  ledger      LedgerEntry[]
+
+  @@map("reversals")
+}
+
+/// Insert only. One decision per person on each round of a request.
+model Approval {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  expenseId  String?  @map("expense_id") @db.Uuid
+  transferId String?  @map("transfer_id") @db.Uuid
+  reversalId String?  @map("reversal_id") @db.Uuid
+  round      Int      @default(1)
+  userId     String   @map("user_id") @db.Uuid
+  decision   Decision
+  comment    String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  expense  Expense?      @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  transfer FundTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  reversal Reversal?     @relation(fields: [reversalId], references: [id], onDelete: Restrict)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([expenseId, round, userId])
+  @@unique([transferId, round, userId])
+  @@unique([reversalId, round, userId])
+  @@map("approvals")
+}
+
+/// Insert only. A fund's balance is the sum of its entries.
+model LedgerEntry {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  fundId      String     @map("fund_id") @db.Uuid
+  entryOn     DateTime   @map("entry_on") @db.Date
+  kind        LedgerKind
+  /// Positive for money in, negative for money out
+  amountCents BigInt     @map("amount_cents")
+  paymentId   String?    @map("payment_id") @db.Uuid
+  incomeId    String?    @map("income_id") @db.Uuid
+  expenseId   String?    @map("expense_id") @db.Uuid
+  transferId  String?    @map("transfer_id") @db.Uuid
+  reversalId  String?    @map("reversal_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  fund     Fund          @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  payment  Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  income   OtherIncome?  @relation(fields: [incomeId], references: [id], onDelete: Restrict)
+  expense  Expense?      @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  transfer FundTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  reversal Reversal?     @relation(fields: [reversalId], references: [id], onDelete: Restrict)
+
+  @@unique([fundId, paymentId])
+  @@unique([fundId, incomeId])
+  @@unique([fundId, expenseId])
+  @@unique([fundId, transferId])
+  @@unique([fundId, reversalId])
+  @@index([fundId, entryOn])
+  @@map("ledger_entries")
 }

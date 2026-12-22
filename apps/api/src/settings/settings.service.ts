@@ -6,7 +6,7 @@ import {
   type SettingValues,
   type SettingView,
 } from '@family/shared';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { Actor } from '../common/actor.js';
 import { formatDate, isRealDate, parseDate, today } from '../common/dates.js';
@@ -57,6 +57,12 @@ export class SettingsService {
       throw new BadRequestException('A setting cannot be changed for a date in the past');
     }
     await this.prisma.$transaction(async (tx) => {
+      if (key === 'finance.yearStart') {
+        if (effectiveFrom > today()) throw new BadRequestException('This change has to start today');
+        if ((await tx.contributionRule.count()) > 0) {
+          throw new ConflictException('The financial year cannot change once contributions have been opened for a year');
+        }
+      }
       const before = (await this.values(effectiveFrom, tx))[key as SettingKey];
       await tx.policySetting.upsert({
         where: { key_effectiveFrom: { key, effectiveFrom } },

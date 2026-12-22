@@ -66,6 +66,17 @@ export class FamilySnapshot {
     return this.marriages.filter((marriage) => marriage.partnerAId === id || marriage.partnerBId === id);
   }
 
+  /** Themselves, any child of theirs, or a husband or wife they are not divorced from. */
+  isSelfChildOrSpouse(viewerId: string, id: string): boolean {
+    return (
+      viewerId === id ||
+      this.parentsOf(id).some((link) => link.parentId === viewerId) ||
+      this.marriagesOf(id).some(
+        (marriage) => marriage.status !== 'DIVORCED' && [marriage.partnerAId, marriage.partnerBId].includes(viewerId),
+      )
+    );
+  }
+
   parentNames(id: string): string[] {
     return this.parentsOf(id).map((link) => this.get(link.parentId).fullName);
   }
@@ -82,7 +93,10 @@ export class FamilySnapshot {
 
   /** Clerks and administrators see everything. Others see their own record and their minor children's. */
   hasFullAccess(actor: Actor, id: string): boolean {
-    if (canManagePeople(actor)) return true;
+    return canManagePeople(actor) || this.isOwnOrMinorChild(actor, id);
+  }
+
+  isOwnOrMinorChild(actor: Actor, id: string): boolean {
     if (!actor.personId) return false;
     if (actor.personId === id) return true;
     const person = this.get(id);

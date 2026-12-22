@@ -1,6 +1,6 @@
 import type { FlagView, PersonProfile } from '@family/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { type Actor, canManagePeople } from '../common/actor.js';
+import { type Actor, canManagePeople, hasRole, PAYMENT_VIEWERS } from '../common/actor.js';
 import { CryptoService } from '../common/crypto.service.js';
 import { ageOf, formatDate, formatOptional } from '../common/dates.js';
 import { PrismaService } from '../common/prisma.service.js';
@@ -33,6 +33,8 @@ export class ProfileService {
     return {
       ...brief,
       access: full ? 'full' : 'limited',
+      canSeeStatement:
+        family.get(id).membership !== null && (hasRole(actor, ...PAYMENT_VIEWERS) || family.isOwnOrMinorChild(actor, id)),
       canEdit: clerk,
       age: showLife && (full || person.isDeceased) ? ageOf(person) : null,
       ageIsApproximate: person.birthPrecision !== 'EXACT',

@@ -11,6 +11,16 @@ const DATABASE_RULES: Record<string, string> = {
   two_different_people: 'A person cannot be married to themselves.',
   end_not_before_start: 'The end date cannot be before the start date.',
   one_open_marriage_per_pair: 'These two people already have an open marriage.',
+  split_must_equal_payment: 'The parts do not add up to the amount paid.',
+  posted_record_is_permanent: 'This has already been posted, so it cannot be changed. Reverse it instead.',
+  payment_reference_used: 'That transaction code has already been recorded.',
+  one_opening_balance: 'This fund already has an opening balance.',
+  one_exemption: 'This member is already excused for that year.',
+  one_reversal_per: 'A reversal of this has already been asked for.',
+  two_different_funds: 'Choose two different funds.',
+  not_own_request: 'You cannot approve something you asked for yourself.',
+  not_enough_approvals: 'This does not have enough approvals yet.',
+  fund_would_be_overspent: 'The fund does not hold enough money for this.',
   death_not_before_birth: 'The date of death cannot be before the date of birth.',
 };
 

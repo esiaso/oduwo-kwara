@@ -52,3 +52,44 @@ export type Placement = (typeof PLACEMENTS)[number];
 
 export const MAX_GENERATIONS = 5;
 export const ADULT_AGE = 18;
+
+export const FUND_KINDS = ['GENERAL', 'EDUCATION', 'APPEAL'] as const;
+export type FundKind = (typeof FUND_KINDS)[number];
+
+export const PAYMENT_METHODS = ['MPESA', 'BANK', 'CASH'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const CONTRIBUTION_FREQUENCIES = ['MONTHLY', 'QUARTERLY', 'YEARLY'] as const;
+export type ContributionFrequency = (typeof CONTRIBUTION_FREQUENCIES)[number];
+
+export const EXEMPTION_REASONS = ['IN_SCHOOL', 'HARDSHIP', 'OTHER'] as const;
+export type ExemptionReason = (typeof EXEMPTION_REASONS)[number];
+
+export const INCOME_KINDS = ['OPENING_BALANCE', 'INTEREST', 'OTHER'] as const;
+export type IncomeKind = (typeof INCOME_KINDS)[number];
+
+export const APPEAL_KINDS = ['MEDICAL', 'FUNERAL', 'OTHER'] as const;
+export type AppealKind = (typeof APPEAL_KINDS)[number];
+
+export const EXPENSE_STATUSES = ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'PAID'] as const;
+export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number];
+
+/** Transfers and reversals take effect as soon as they have enough approvals. */
+export const REQUEST_STATUSES = ['SUBMITTED', 'APPROVED', 'REJECTED'] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
+export const REQUEST_KINDS = ['expense', 'transfer', 'reversal'] as const;
+export type RequestKind = (typeof REQUEST_KINDS)[number];
+
+export const DECISIONS = ['APPROVE', 'REJECT'] as const;
+export type Decision = (typeof DECISIONS)[number];
+
+export const LEDGER_KINDS = ['CONTRIBUTION', 'INCOME', 'EXPENSE', 'TRANSFER', 'REVERSAL'] as const;
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
+
+/** How a member stands for one fund and year. */
+export const CONTRIBUTION_STATES = ['PAID', 'PART', 'UNPAID', 'EXEMPT'] as const;
+export type ContributionState = (typeof CONTRIBUTION_STATES)[number];
+
+/** Whole cents. Larger than any real amount, and still exact in JavaScript. */
+export const MAX_CENTS = 1_000_000_000_000;

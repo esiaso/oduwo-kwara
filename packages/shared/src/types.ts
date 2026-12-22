@@ -1,14 +1,26 @@
 import type {
+  AppealKind,
   ConsentCapacity,
   ConsentMethod,
+  ContributionFrequency,
+  ContributionState,
   DatePrecision,
+  Decision,
+  ExemptionReason,
+  ExpenseStatus,
   FlagKind,
+  FundKind,
   Gender,
+  IncomeKind,
+  LedgerKind,
   MarriageStatus,
   MarriageType,
   MembershipStatus,
   ParentKind,
+  PaymentMethod,
   Placement,
+  RequestKind,
+  RequestStatus,
   Role,
 } from './enums.js';
 import type { SettingDefinition, SettingValue } from './settings.js';
@@ -97,6 +109,8 @@ export interface ConsentView {
 /** 'full' for the person, their parents (if a minor) and clerks; 'limited' for everyone else. */
 export interface PersonProfile extends PersonBrief {
   access: 'full' | 'limited';
+  /** May open this member's contribution statement. */
+  canSeeStatement: boolean;
   canEdit: boolean;
   age: number | null;
   ageIsApproximate: boolean;
@@ -227,4 +241,247 @@ export interface HomeSummary {
   living: number;
   members: number;
   tasks: { label: string; count: number; href: string }[];
+}
+
+// Money: every amount is whole cents.
+
+export interface FundView {
+  id: string;
+  name: string;
+  kind: FundKind;
+}
+
+export interface FundBalance extends FundView {
+  balanceCents: number;
+  /** Approved but not yet paid */
+  committedCents: number;
+  availableCents: number;
+  /** False for an appeal that has closed */
+  isOpen: boolean;
+}
+
+export interface LedgerRow {
+  id: string;
+  on: IsoDate;
+  kind: LedgerKind;
+  description: string;
+  amountCents: number;
+  /** The page with the details, when there is one */
+  href: string | null;
+}
+
+export interface LedgerPage extends Page<LedgerRow> {
+  fund: FundBalance;
+}
+
+export interface ContributionRuleView {
+  fund: FundView;
+  amountCents: number;
+  frequency: ContributionFrequency;
+  dueOn: IsoDate;
+  minimumAge: number;
+  exemptFromAge: number;
+}
+
+export interface ContributionYear {
+  year: number;
+  startsOn: IsoDate;
+  endsOn: IsoDate;
+  isOpen: boolean;
+  /** What each fund asks for. For a year not yet opened, what it would ask for. */
+  rules: ContributionRuleView[];
+}
+
+export interface FundStanding {
+  state: ContributionState;
+  /** Why they are exempt */
+  reason: string | null;
+  dueCents: number;
+  paidCents: number;
+}
+
+export interface ContributionRow {
+  person: PersonBrief;
+  general: FundStanding;
+  education: FundStanding;
+  /** Past the due date and unpaid, for both funds and every year */
+  overdueCents: number;
+}
+
+export interface ContributionStatusPage extends Page<ContributionRow> {
+  counts: Record<ContributionState, number>;
+  dueCents: number;
+  paidCents: number;
+}
+
+export interface Owing {
+  person: PersonBrief;
+  funds: { fund: FundView; owedCents: number; creditCents: number }[];
+}
+
+export interface StatementLine {
+  on: IsoDate;
+  label: string;
+  /** Null for a payment */
+  chargedCents: number | null;
+  /** Null for a charge. Negative when a payment was reversed. */
+  paidCents: number | null;
+  /** Owed after this line. Negative means credit. */
+  balanceCents: number;
+  /** The charge does not count, for this reason */
+  exempt: string | null;
+  paymentId: string | null;
+}
+
+export interface MemberStatement {
+  person: PersonBrief;
+  funds: {
+    fund: FundView;
+    owedCents: number;
+    overdueCents: number;
+    creditCents: number;
+    lines: StatementLine[];
+  }[];
+  appeals: { name: string; on: IsoDate; amountCents: number; paymentId: string }[];
+}
+
+export interface ExemptionView {
+  id: string;
+  person: PersonBrief;
+  year: number;
+  /** Null means both funds */
+  fund: FundView | null;
+  reason: ExemptionReason;
+  note: string | null;
+  createdBy: string;
+}
+
+export interface PaymentListItem {
+  id: string;
+  receiptNo: string;
+  paidOn: IsoDate;
+  amountCents: number;
+  method: PaymentMethod;
+  reference: string | null;
+  payer: string;
+  members: string[];
+  isReversed: boolean;
+}
+
+export interface PaymentView extends PaymentListItem {
+  note: string | null;
+  recordedBy: string;
+  recordedAt: string;
+  lines: { person: PersonBrief; fund: FundView; amountCents: number }[];
+  /** True when the viewer sees only their own part of a shared payment */
+  isPartial: boolean;
+  reversal: ReversalBrief | null;
+  canReverse: boolean;
+}
+
+export interface ReversalBrief {
+  id: string;
+  refNo: string;
+  reason: string;
+  status: RequestStatus;
+}
+
+export interface IncomeView {
+  id: string;
+  fund: FundView;
+  kind: IncomeKind;
+  amountCents: number;
+  receivedOn: IsoDate;
+  description: string;
+  recordedBy: string;
+  isReversed: boolean;
+  reversal: ReversalBrief | null;
+}
+
+export interface AppealView {
+  id: string;
+  fund: FundView;
+  kind: AppealKind;
+  beneficiary: PersonBrief;
+  description: string;
+  targetCents: number;
+  raisedCents: number;
+  /** Still held. Only for people who may see fund balances. */
+  balanceCents: number | null;
+  openedOn: IsoDate;
+  isOpen: boolean;
+}
+
+export interface CategoryView {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface BudgetRow {
+  category: CategoryView;
+  fund: FundView;
+  budgetCents: number;
+  spentCents: number;
+  committedCents: number;
+}
+
+export interface ApprovalView {
+  name: string;
+  decision: Decision;
+  comment: string | null;
+  at: string;
+}
+
+/** Anything the committee decides on. */
+export interface RequestView {
+  kind: RequestKind;
+  id: string;
+  refNo: string;
+  title: string;
+  detail: string;
+  amountCents: number;
+  funds: FundView[];
+  status: ExpenseStatus | RequestStatus;
+  requestedBy: string;
+  requestedAt: string;
+  approvalsNeeded: number;
+  approvals: ApprovalView[];
+  canDecide: boolean;
+  /** Why a committee member may not decide on this one */
+  cannotDecide: string | null;
+  /** Something that will stop it from being approved */
+  warning: string | null;
+  href: string | null;
+}
+
+export interface ExpenseListItem {
+  id: string;
+  refNo: string;
+  expenseOn: IsoDate;
+  category: string;
+  fund: FundView;
+  payeeName: string;
+  amountCents: number;
+  status: ExpenseStatus;
+  isReversed: boolean;
+}
+
+export interface ExpenseView extends ExpenseListItem {
+  categoryId: string;
+  payee: PersonBrief | null;
+  description: string;
+  hasReceipt: boolean;
+  request: RequestView | null;
+  /** Decisions made before the expense was changed. They no longer count. */
+  earlierApprovals: ApprovalView[];
+  requestedBy: string;
+  paidOn: IsoDate | null;
+  paidMethod: PaymentMethod | null;
+  paidReference: string | null;
+  paidBy: string | null;
+  reversal: ReversalBrief | null;
+  can: { edit: boolean; submit: boolean; discard: boolean; pay: boolean; attach: boolean; reverse: boolean };
+  /** Why it cannot be paid by this treasurer now */
+  cannotPay: string | null;
 }

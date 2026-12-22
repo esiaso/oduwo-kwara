@@ -27,6 +27,8 @@ const SENSITIVE = new Set([
   'nextOfKin',
   'parentUnknownNote',
   'tribute',
+  'exemptionReason',
+  'exemptionNote',
 ]);
 
 @Injectable()

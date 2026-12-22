@@ -18,3 +18,8 @@ export function hasRole(actor: Actor, ...roles: Role[]): boolean {
 export function canManagePeople(actor: Actor): boolean {
   return hasRole(actor, 'ADMIN', 'CLERK');
 }
+
+/** Who may see fund balances, expenses and how contributions stand. */
+export const FINANCE_VIEWERS: Role[] = ['ADMIN', 'TREASURER', 'COMMITTEE', 'AUDITOR'];
+/** Who may see every member's payments and statement. */
+export const PAYMENT_VIEWERS: Role[] = ['ADMIN', 'TREASURER', 'AUDITOR'];

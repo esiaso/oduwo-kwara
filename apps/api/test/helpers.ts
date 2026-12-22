@@ -29,7 +29,9 @@ async function emptyDatabase() {
     ALTER TABLE membership_events DISABLE TRIGGER USER;
     TRUNCATE persons, parent_child, marriages, memberships, membership_events, consents, next_of_kin, skills,
       person_skills, review_flags, import_batches, import_rows, users, user_roles, sessions, policy_settings,
-      files, audit_log;
+      files, audit_log, contribution_rules, charges, exemptions, payments, payment_allocations, other_income,
+      appeals, budget_lines, expenses, fund_transfers, reversals, approvals, ledger_entries;
+    DELETE FROM funds WHERE kind = 'APPEAL';
     UPDATE counters SET value = 0;
     ALTER TABLE audit_log ENABLE TRIGGER USER;
     ALTER TABLE membership_events ENABLE TRIGGER USER;
