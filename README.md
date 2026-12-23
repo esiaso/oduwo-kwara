@@ -64,8 +64,8 @@ Use a fresh, empty system: no sample family.
 
 If an administrator is locked out, the same command gives them a new link.
 
-This set-up runs on one computer and can be opened only from that computer. Do not put it on the
-internet as it is: choose a host with HTTPS first, and register with the Data Protection Commissioner if you need to.
+This set-up can be opened only from the computer it runs on. To let relatives open it on their phones, see
+[Put the system on a server](docs/server.md). Never open these ports to the internet without it.
 
 ## Run it without Docker
 

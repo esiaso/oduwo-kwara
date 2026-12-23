@@ -1,0 +1,21 @@
+# Added to docker-compose.yml on a server that has its own web address. See docs/server.md
+services:
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Set it in .env, such as family.example.com}
+    volumes:
+      - ./scripts/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Holds the certificates. Without it a new one is asked for at every restart, which is limited.
+      - caddy:/data
+    ports: ["80:80", "443:443", "443:443/udp"]
+    depends_on: [web]
+    restart: unless-stopped
+
+  api:
+    environment:
+      NODE_ENV: production
+      WEB_ORIGIN: https://${DOMAIN}
+
+volumes:
+  caddy:
