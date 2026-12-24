@@ -31,6 +31,8 @@ Allow about an hour. You need:
 8. Create the first administrator, then follow "Start with real records" in the README from step 3:
    `docker compose exec api node dist/cli/create-admin.js you@family.org "Your Name"`
 
+9. Connect SMS, email or WhatsApp for reminders. See the README, and [Send reminders by WhatsApp](whatsapp.md).
+
 Sample data is refused here, so the sample logins can never exist on this server.
 
 ## Every night

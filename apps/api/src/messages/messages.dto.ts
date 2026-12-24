@@ -21,5 +21,5 @@ class TurnedOffDto {
 }
 
 export class MessageChoicesDto {
-  @IsArray() @ArrayMaxSize(8) @ValidateNested({ each: true }) @Type(() => TurnedOffDto) off: TurnedOffDto[];
+  @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => TurnedOffDto) off: TurnedOffDto[];
 }

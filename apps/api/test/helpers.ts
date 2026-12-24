@@ -55,7 +55,7 @@ export class TestApp {
       .overrideProvider(ThrottlerGuard)
       .useValue({ canActivate: () => true })
       .compile();
-    const app = module.createNestApplication<NestExpressApplication>({ logger: ['error'] });
+    const app = module.createNestApplication<NestExpressApplication>({ logger: ['error'], rawBody: true });
     setupApp(app);
     await app.init();
     return new TestApp(app, app.get(PrismaService));

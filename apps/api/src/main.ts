@@ -8,7 +8,7 @@ import { MessagesService } from './messages/messages.service.js';
 import { ChargesService } from './money/charges.service.js';
 import { setupApp } from './setup-app.js';
 
-const app = await NestFactory.create<NestExpressApplication>(AppModule);
+const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
 setupApp(app);
 
 if (process.env.NODE_ENV !== 'production') {

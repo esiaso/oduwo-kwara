@@ -58,7 +58,7 @@ export default function AccountPage() {
           )}
         </Card>
         {me.personId && (
-          <Card title={t('Reminders by SMS and email')}>
+          <Card title={t('Reminders by WhatsApp, SMS and email')}>
             <MessageChoicesForm path="/messages/choices" />
           </Card>
         )}

@@ -1332,6 +1332,7 @@ enum MessageKind {
 }
 
 enum MessageChannel {
+  WHATSAPP
   SMS
   EMAIL
 }
@@ -1341,7 +1342,7 @@ enum MessageStatus {
   SENDING
   SENT
   FAILED
-  /// Written while no SMS or email service was connected. Never sent later.
+  /// Written while no service was connected. Never sent later.
   TEST
 }
 
@@ -1353,6 +1354,8 @@ model Message {
   sentTo     String         @map("sent_to")
   subject    String
   text       String
+  /// The approved WhatsApp text and what fills its gaps
+  template   Json?
   eventId    String?        @map("event_id") @db.Uuid
   /// Says what this message is about, so that the same reminder is never written twice
   onceKey    String         @unique @map("once_key")

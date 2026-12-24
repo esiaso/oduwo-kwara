@@ -49,3 +49,7 @@ export function IsCalendarDate(options: { notFuture?: boolean } = {}, validation
       },
     });
 }
+
+export const SIGNED = 'signed';
+/** Called by another company's server. The route itself must check that company's signature. */
+export const Signed = () => SetMetadata(SIGNED, true);

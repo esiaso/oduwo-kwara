@@ -13,6 +13,13 @@ function both<T>(a: string | undefined, b: string | undefined, make: (a: string,
   return a && b ? make(a, b) : null;
 }
 
+/** All four or nothing: without the last two, the system never learns that a message was not delivered. */
+function whatsAppEnv() {
+  const { WHATSAPP_PHONE_ID: phoneId, WHATSAPP_TOKEN: token, WHATSAPP_APP_SECRET: appSecret, WHATSAPP_VERIFY_TOKEN: verifyToken } = process.env;
+  if (!phoneId || !token || !appSecret || !verifyToken) return null;
+  return { phoneId, token, appSecret, verifyToken, url: process.env.WHATSAPP_URL || 'https://graph.facebook.com/v24.0' };
+}
+
 export function loadEnv() {
   const dataKey = Buffer.from(required('DATA_KEY'), 'base64');
   if (dataKey.length !== 32) {
@@ -34,6 +41,7 @@ export function loadEnv() {
       senderId: process.env.SMS_SENDER_ID || null,
       url: process.env.SMS_URL || 'https://api.africastalking.com/version1/messaging',
     })),
+    whatsApp: whatsAppEnv(),
     // Always the same folder, wherever the API is started from. The backup script looks there too.
     storageDir: resolve(PROJECT_ROOT, process.env.STORAGE_DIR ?? 'data/files'),
   };

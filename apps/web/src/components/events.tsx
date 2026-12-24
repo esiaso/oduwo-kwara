@@ -82,7 +82,7 @@ export function AnnouncementDialog({ item, onClose, onSaved }: { item?: Announce
         <TextField label={t('Heading')} maxLength={120} value={title} onChange={setTitle} />
         <TextAreaField label={t('Announcement')} rows={5} maxLength={4000} value={body} onChange={setBody} />
         <TextField label={t('Last day to show it')} type="date" min={todayIso()} optional value={showUntil} onChange={setShowUntil} />
-        <p className="text-soft">{t('Everyone who signs in will see it on their home page. It is not sent by SMS or email.')}</p>
+        <p className="text-soft">{t('Everyone who signs in will see it on their home page. It is not sent by WhatsApp, SMS or email.')}</p>
       </ActionForm>
     </Dialog>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { MESSAGE_CHANNELS, MESSAGE_KINDS, type MessageChannel, type MessageChoices, type MessageKind } from '@family/shared';
+import { canCarry, MESSAGE_CHANNELS, MESSAGE_KINDS, type MessageChannel, type MessageChoices, type MessageKind } from '@family/shared';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { channelLabels, messageKindLabels } from '@/lib/labels';
@@ -20,7 +20,7 @@ function Boxes({ path, choices, readOnly }: { path: string; choices: MessageChoi
   const [off, setOff] = useState(choices.off);
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
-  const address: Record<MessageChannel, string | null> = { SMS: choices.phone, EMAIL: choices.email };
+  const address: Record<MessageChannel, string | null> = { WHATSAPP: choices.phone, SMS: choices.phone, EMAIL: choices.email };
   const channels = MESSAGE_CHANNELS.filter((channel) => address[channel]);
   const isOff = (kind: MessageKind, channel: MessageChannel) => off.some((entry) => entry.kind === kind && entry.channel === channel);
   const change = (next: typeof off) => {
@@ -36,7 +36,7 @@ function Boxes({ path, choices, readOnly }: { path: string; choices: MessageChoi
     });
 
   if (channels.length === 0) return <p className="text-soft">{t('No phone number or email is recorded, so no reminders are sent.')}</p>;
-  const everything = MESSAGE_KINDS.flatMap((kind) => MESSAGE_CHANNELS.map((channel) => ({ kind, channel })));
+  const everything = MESSAGE_KINDS.flatMap((kind) => MESSAGE_CHANNELS.filter((channel) => canCarry(channel, kind)).map((channel) => ({ kind, channel })));
   const boxes = (
     <>
       <ul className="text-soft">
@@ -63,16 +63,18 @@ function Boxes({ path, choices, readOnly }: { path: string; choices: MessageChoi
               <td className="py-2">{messageKindLabels[kind]}</td>
               {channels.map((channel) => (
                 <td key={channel} className="text-center">
-                  <label className="inline-grid min-h-11 min-w-11 place-items-center">
-                    <input
-                      type="checkbox"
-                      className="size-5 accent-brand"
-                      aria-label={`${messageKindLabels[kind]}, ${channelLabels[channel]}`}
-                      disabled={readOnly}
-                      checked={!isOff(kind, channel)}
-                      onChange={() => toggle(kind, channel)}
-                    />
-                  </label>
+                  {canCarry(channel, kind) && (
+                    <label className="inline-grid min-h-11 min-w-11 place-items-center">
+                      <input
+                        type="checkbox"
+                        className="size-5 accent-brand"
+                        aria-label={`${messageKindLabels[kind]}, ${channelLabels[channel]}`}
+                        disabled={readOnly}
+                        checked={!isOff(kind, channel)}
+                        onChange={() => toggle(kind, channel)}
+                      />
+                    </label>
+                  )}
                 </td>
               ))}
             </tr>

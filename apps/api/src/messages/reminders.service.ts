@@ -7,6 +7,7 @@ import { ContributionsService } from '../contributions/contributions.service.js'
 import { StudentsService } from '../education/students.service.js';
 import { FamilyService, type FamilySnapshot } from '../family/family.service.js';
 import { money } from '../money/funds.service.js';
+import { fillTemplate, type FilledTemplate } from './whatsapp-templates.js';
 
 /** A message that should go to one person, before the channel is chosen. */
 export interface Draft {
@@ -16,6 +17,8 @@ export interface Draft {
   about: string;
   subject: string;
   text: string;
+  /** The same message as WhatsApp approved it. Without one it is never sent by WhatsApp. */
+  template?: FilledTemplate;
   eventId?: string;
 }
 
@@ -62,7 +65,8 @@ export class RemindersService {
     ]);
     return [...unpaid].flatMap(([personId, { lateCents, soon }]): Draft[] => {
       if (!members.has(personId)) return [];
-      const hello = `Hello ${firstName(family.get(personId).fullName)}.`;
+      const first = firstName(family.get(personId).fullName);
+      const hello = `Hello ${first}.`;
       const common = { personId, kind: 'CONTRIBUTION' as const, subject: `${name}: contributions` };
       const drafts: Draft[] = [];
       if (soon) {
@@ -71,6 +75,7 @@ export class RemindersService {
           ...common,
           about: `due:${formatDate(soon.dueOn)}`,
           text: `${hello} Your ${name} contribution of ${money(soon.amountCents)} is due by ${on}.`,
+          template: fillTemplate('family_payment_due', first, name, money(soon.amountCents), on),
         });
       }
       if (lateCents > 0 && !soon && !recent.has(personId)) {
@@ -78,6 +83,7 @@ export class RemindersService {
           ...common,
           about: `late:${formatDate(day).slice(0, 7)}`,
           text: `${hello} ${money(lateCents)} of your ${name} contributions is overdue. Please pay when you can, or talk to the treasurer.`,
+          template: fillTemplate('family_payment_late', first, money(lateCents), name),
         });
       }
       return drafts;
@@ -123,17 +129,19 @@ export class RemindersService {
     const events = await tx.event.findMany({
       where: { cancelledAt: null, startsAt: { gt: now, lt: new Date(addDays(kenyanDay(now), daysBefore + 1).getTime() - 3 * 3_600_000) } },
     });
-    return events.flatMap((event) =>
-      [...members].map((personId) => ({
+    return events.flatMap((event) => {
+      const when = `${eventTime(event.startsAt)}${event.place ? `, ${event.place}` : ''}`;
+      return [...members].map((personId) => ({
         personId,
         kind: 'MEETING' as const,
         // A new date or time is worth another message.
         about: `${event.id}:${event.startsAt.toISOString()}`,
         eventId: event.id,
         subject: `${name}: ${event.title}`,
-        text: `${name} reminder: ${event.title}, ${eventTime(event.startsAt)}${event.place ? `, ${event.place}` : ''}.`,
-      })),
-    );
+        text: `${name} reminder: ${event.title}, ${when}.`,
+        template: fillTemplate('family_event_reminder', name, event.title, when),
+      }));
+    });
   }
 }
 

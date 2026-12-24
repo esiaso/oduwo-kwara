@@ -9,7 +9,8 @@ import { EducationModule } from '../education/education.module.js';
 import { MessageChoicesDto, MessageQuery } from './messages.dto.js';
 import { MessagesService } from './messages.service.js';
 import { RemindersService } from './reminders.service.js';
-import { EmailSender, Senders, SmsSender } from './senders.js';
+import { EmailSender, Senders, SmsSender, WhatsAppSender } from './senders.js';
+import { WhatsAppController } from './whatsapp.controller.js';
 
 @ApiTags('messages')
 @Controller('messages')
@@ -77,8 +78,8 @@ function ownRecord(actor: Actor): string {
 
 @Module({
   imports: [ContributionsModule, EducationModule],
-  controllers: [MessagesController],
-  providers: [MessagesService, RemindersService, Senders, SmsSender, EmailSender],
+  controllers: [MessagesController, WhatsAppController],
+  providers: [MessagesService, RemindersService, Senders, WhatsAppSender, SmsSender, EmailSender],
   exports: [MessagesService],
 })
 export class MessagesModule {}

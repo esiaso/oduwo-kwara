@@ -9,7 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { type Actor, hasRole } from '../common/actor.js';
-import { PARTIAL_SESSION, PUBLIC, ROLES_KEY } from '../common/decorators.js';
+import { PARTIAL_SESSION, PUBLIC, ROLES_KEY, SIGNED } from '../common/decorators.js';
 import { AuthService } from './auth.service.js';
 
 export const SESSION_COOKIE = 'family_session';
@@ -29,6 +29,7 @@ export class AuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request & { actor?: Actor }>();
     const targets = [context.getHandler(), context.getClass()];
 
+    if (this.reflector.getAllAndOverride<boolean>(SIGNED, targets)) return true;
     // Another website cannot add this header, so it cannot act through a signed-in browser.
     if (!['GET', 'HEAD'].includes(request.method) && !request.headers['x-requested-with']) {
       throw new ForbiddenException('This request did not come from the family website');

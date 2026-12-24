@@ -40,7 +40,7 @@ function Messages() {
       <div className="space-y-4">
         {missing.length > 0 && (
           <Notice>
-            {t('No service is connected for {channels}. Those messages are written here so that you can read them, but nobody receives them.', {
+            {t('Nobody can receive reminders by {channels} yet, because no service is connected. Until one is, reminders are only written here for you to read.', {
               channels: missing.map((channel) => channelLabels[channel]).join(t(' or ')),
             })}
           </Notice>

@@ -36,7 +36,7 @@ const MORE: NavItem[] = [
   { href: '/reports', label: t('Reports'), help: t('Read, print, or save as PDF or Excel'), icon: 'M6 3h9l4 4v14H6zM9 12h7m-7 4h7', roles: ['ADMIN', 'CLERK', 'TREASURER', 'COMMITTEE', 'AUDITOR'] },
   { href: '/review', label: t('Records to check'), help: t('Unusual dates and other questions'), icon: 'M4 12.5 9 18 20 6', roles: ['ADMIN', 'CLERK'] },
   { href: '/import', label: t('Import people'), help: t('Add many people from Excel or CSV'), icon: 'M12 3v12m0 0 5-5m-5 5-5-5M4 20h16', roles: ['ADMIN', 'CLERK'] },
-  { href: '/messages', label: t('Messages'), help: t('Reminders sent by SMS and email'), icon: 'M3 5h18v13H9l-4 3.5V18H3z', roles: ['ADMIN', 'CLERK'] },
+  { href: '/messages', label: t('Messages'), help: t('Reminders sent by WhatsApp, SMS and email'), icon: 'M3 5h18v13H9l-4 3.5V18H3z', roles: ['ADMIN', 'CLERK'] },
   { href: '/users', label: t('Users and roles'), help: t('Who can sign in, and what they can do'), icon: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm-9 9c0-5 4-7 9-7s9 2 9 7', roles: ['ADMIN'] },
   { href: '/settings', label: t('Family settings'), help: t('Amounts, dates and limits'), icon: 'M4 7h10m4 0h2M4 17h2m4 0h10M16 4v6M8 14v6', roles: ['ADMIN', 'CLERK', 'TREASURER', 'COMMITTEE', 'AUDITOR'] },
   { href: '/audit', label: t('Activity log'), help: t('Who changed what, and when'), icon: 'M12 7v5l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z', roles: ['ADMIN', 'AUDITOR'] },

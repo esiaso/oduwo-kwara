@@ -284,6 +284,7 @@ export const messageKindLabels: Record<MessageKind, string> = {
 };
 
 export const channelLabels: Record<MessageChannel, string> = {
+  WHATSAPP: t('WhatsApp'),
   SMS: t('SMS'),
   EMAIL: t('Email'),
 };

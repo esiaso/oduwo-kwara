@@ -2,11 +2,18 @@ import type { MessageChannel } from '@family/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 import { ENV, type Env } from '../common/env.js';
+import { type FilledTemplate, TEMPLATE_LANGUAGE } from './whatsapp-templates.js';
 
 export interface OutgoingMessage {
   to: string;
   subject: string;
   text: string;
+  /** WhatsApp only */
+  template: FilledTemplate | null;
+  /** Ours, so that a later report from the service can be matched to it */
+  id: string;
+  /** Identifies the person on the page where messages can be turned off */
+  stopToken: string;
 }
 
 /** To use another SMS or email company, write one of these for it. */
@@ -22,6 +29,7 @@ export class SendError extends Error {
     message: string,
     /** False when trying again could not help, or could send the message twice */
     readonly mayRetry: boolean,
+    readonly mayHaveArrived = false,
   ) {
     super(message);
   }
@@ -76,7 +84,7 @@ export class SmsSender implements MessageSender {
       });
     } catch (error) {
       // After a timeout the message may already be on its way.
-      if ((error as Error).name === 'TimeoutError') throw new SendError('The SMS service did not answer in time', false);
+      if ((error as Error).name === 'TimeoutError') throw new SendError('The SMS service did not answer in time', false, true);
       throw new SendError('The SMS service could not be reached', true);
     }
     if (!response.ok) {
@@ -90,14 +98,74 @@ export class SmsSender implements MessageSender {
   }
 }
 
+interface WhatsAppError {
+  code?: number;
+  message?: string;
+}
+
+// Too many at once, or a fault on their side.
+const WHATSAPP_MAY_RETRY = [4, 80007, 130429, 131000, 131016, 131056];
+
+export function whatsAppReason({ code, message }: WhatsAppError): string {
+  if (code === 131026) return 'WhatsApp could not deliver it. The number may not be on WhatsApp';
+  return `WhatsApp did not deliver it: ${message ?? 'no reason given'}${code ? ` (${code})` : ''}`;
+}
+
+/** WhatsApp's own service for businesses, the Cloud API. */
+@Injectable()
+export class WhatsAppSender implements MessageSender {
+  constructor(@Inject(ENV) private readonly env: Env) {}
+
+  get isConnected() {
+    return this.env.whatsApp !== null;
+  }
+
+  /** Only says that WhatsApp took the message. Whether it arrived is reported later, see WhatsAppController. */
+  async send({ to, template, id, stopToken }: OutgoingMessage) {
+    const { url, phoneId, token } = this.env.whatsApp!;
+    const texts = (values: string[]) => values.map((text) => ({ type: 'text', text }));
+    let response: Response;
+    try {
+      response = await fetch(`${url}/${phoneId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: to.replace('+', ''),
+          type: 'template',
+          template: {
+            name: template!.name,
+            language: { code: TEMPLATE_LANGUAGE },
+            components: [
+              { type: 'body', parameters: texts(template!.values) },
+              { type: 'button', sub_type: 'url', index: '0', parameters: texts([stopToken]) },
+            ],
+          },
+          biz_opaque_callback_data: id,
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (error) {
+      if ((error as Error).name === 'TimeoutError') throw new SendError('WhatsApp did not answer in time', false, true);
+      throw new SendError('WhatsApp could not be reached', true);
+    }
+    if (response.ok) return;
+    const { error = {} } = (await response.json().catch(() => ({}))) as { error?: WhatsAppError };
+    const mayRetry = response.status === 429 || response.status >= 500 || WHATSAPP_MAY_RETRY.includes(error.code ?? 0);
+    throw new SendError(whatsAppReason(error), mayRetry);
+  }
+}
+
 @Injectable()
 export class Senders {
-  constructor(
-    private readonly sms: SmsSender,
-    private readonly email: EmailSender,
-  ) {}
+  private readonly all: Record<MessageChannel, MessageSender>;
+
+  constructor(whatsApp: WhatsAppSender, sms: SmsSender, email: EmailSender) {
+    this.all = { WHATSAPP: whatsApp, SMS: sms, EMAIL: email };
+  }
 
   for(channel: MessageChannel): MessageSender {
-    return channel === 'SMS' ? this.sms : this.email;
+    return this.all[channel];
   }
 }

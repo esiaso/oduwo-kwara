@@ -142,8 +142,12 @@ export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export const MESSAGE_KINDS = ['BIRTHDAY', 'CONTRIBUTION', 'SCHOOL_UPDATE', 'MEETING'] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
-export const MESSAGE_CHANNELS = ['SMS', 'EMAIL'] as const;
+export const MESSAGE_CHANNELS = ['WHATSAPP', 'SMS', 'EMAIL'] as const;
 export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
+
+/** WhatsApp has to approve each text, so it carries only these. */
+export const WHATSAPP_KINDS: readonly MessageKind[] = ['CONTRIBUTION', 'MEETING'];
+export const canCarry = (channel: MessageChannel, kind: MessageKind) => channel !== 'WHATSAPP' || WHATSAPP_KINDS.includes(kind);
 
 export const MESSAGE_STATUSES = ['QUEUED', 'SENDING', 'SENT', 'FAILED', 'TEST'] as const;
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];

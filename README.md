@@ -60,7 +60,7 @@ Use a fresh, empty system: no sample family.
    **Money, Contributions**. No one owes anything until a year is opened.
 7. As the clerk, add the schools under **School records, Schools and levels**, then update each student for the year.
    A student with a school record is excused from that year's contributions.
-8. Choose how reminders are sent. See "Reminders by SMS and email" below.
+8. Choose how reminders are sent. See "Reminders by WhatsApp, SMS and email" below.
 
 If an administrator is locked out, the same command gives them a new link.
 
@@ -117,14 +117,16 @@ API documentation: http://localhost:4000/api/docs
   for a member is asked for, approved and paid. If the membership lapses, support stops and the history is kept.
 - The skills directory lists only adults who agreed. They choose whether to show their contacts.
 
-## Reminders by SMS and email
+## Reminders by WhatsApp, SMS and email
 
 Until you connect a service, reminders only appear under **More, Messages** and nobody receives them.
-Fill in either or both in `.env`, then run `docker compose up -d`:
+Fill in any of these in `.env`, then run `docker compose up -d`:
 
 - **Email:** `SMTP_URL` and `MAIL_FROM`, from any email account that offers SMTP.
 - **SMS:** `SMS_USERNAME` and `SMS_API_KEY` from an [Africa's Talking](https://africastalking.com) account.
   Each SMS costs money. `SMS_SENDER_ID` is optional, and has to be registered with them first.
+- **WhatsApp:** contributions and events only. It takes longer to connect, because WhatsApp approves each text.
+  See [Send reminders by WhatsApp](docs/whatsapp.md).
 
 The system looks for reminders every hour from 8 in the morning to 6 in the evening, Kenyan time. It writes about:
 
@@ -135,9 +137,9 @@ The system looks for reminders every hour from 8 in the morning to 6 in the even
 | School update | The student, or a child's parents, once a month and at most three times a year |
 | Meeting or event | All members, from 2 days before it, and again if it moves or is cancelled |
 
-Children, people who have died, and people with no consent on record never get any. Turn each kind on or off, and change
-the days, under **Family settings, Messages**. Each person chooses what they receive under **My account**, or from the link at
-the end of every message. That link uses `WEB_ORIGIN`, so it works on other people's phones only once the system has
+Children, people who have died, and people with no consent on record never get any. Turn each kind on or off, change
+the days, and choose between WhatsApp, SMS and email under **Family settings, Messages**. Each person chooses what they
+receive under **My account**, or from the link in every message. That link uses `WEB_ORIGIN`, so it works on other people's phones only once the system has
 a public address. Do not connect a service before then.
 
 To use another SMS company, write a sender for it in `apps/api/src/messages/senders.ts`.
